@@ -90,3 +90,20 @@ World generation: Tectonic, Terralith, Terralith: ReStoned (26.2 only), Stream R
 - `VSPhysicsEntity` also overrides `teleportSetPosition`, since teleport commands and portals no longer go through `moveTo`/`snapTo`.
 - `VSEntityHandler.applyRenderTransform` takes the entity render state. `MixinEntityRenderDispatcher` has to hand over the entity from the extract step.
 - `PacketEntityShipMotion` uses vanilla interpolation lengths instead of a fixed 3 steps for non-living entities.
+
+## Client port: state and renderer design (2026-12-21)
+
+Written: packet listeners, Minecraft, LocalPlayer, ClientLevel, sound and weather mixins. Not tested in game.
+Baseline caveat: the untouched 1.20.1 builds of VS2 and Eureka compiled, but their final remapped jars were empty (261 bytes, dev jars fine). Cause not investigated.
+
+Still to write: ClientChunkCache, particles (`LevelRenderer.addParticleInternal` is now `ClientLevel.doAddParticle`), ship renderer, entity and block entity rendering, Camera/GameRenderer, HUD, debug renderers.
+
+Ship renderer plan for 26.3:
+- Ship `RenderSection`s (index -1, so the occlusion graph ignores them) live in a per-chunk map in `ViewArea`, created when first visible. `getRenderSection*` looks there first.
+- `SectionUpdateTracker` keeps ship dirty states. `getDirtyState` creates missing ones as dirty, which replaces the old `allChanged` hook. `hasAllNeighbors` is true in the shipyard.
+- `LevelExtractor.extract`: add visible ship sections every frame before `getChunkSource`, after the world sections; force a frustum update when the mounted ship moves.
+- `LevelRenderer.extractSectionDrawGroups`: the world pass skips ship sections. Each ship gets its own `prepareChunkRenders(Indirect)` call in the same mode as the world, then its own `renderGroup`/`renderOit` right after the world's.
+- Precision: send section origins as `origin - ref + cameraBlockPos` (`ref` = camera block in ship space) and use the model view `view * T(-cam) * shipToWorld * T(ref + cam - cameraBlockPos)`.
+- On ship chunk unload also remove its sections from `visibleSections`, or `compileSections` hits a null section.
+- Ship sections always have visibility 1 (no chunk fade, which 1.20.1 did not have).
+- Compile queue distance: `SectionTask.getRenderOrigin` runs on worker threads, so store the ship on the section instead of looking it up.

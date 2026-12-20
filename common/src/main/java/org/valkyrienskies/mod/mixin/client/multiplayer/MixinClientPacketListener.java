@@ -8,8 +8,12 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.PositionPath;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,6 +23,7 @@ import org.valkyrienskies.mod.common.IShipObjectWorldClientCreator;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.ValkyrienSkiesMod;
 import org.valkyrienskies.mod.common.entity.handling.WorldEntityHandler;
+import org.valkyrienskies.mod.mixin.accessors.entity.AbstractInterpolationHandlerAccessor;
 
 @Mixin(ClientPacketListener.class)
 public class MixinClientPacketListener {
@@ -29,7 +34,7 @@ public class MixinClientPacketListener {
     @Inject(
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/util/thread/BlockableEventLoop;)V",
+            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V",
             shift = Shift.AFTER
         ),
         method = "handleLogin"
@@ -43,7 +48,7 @@ public class MixinClientPacketListener {
      */
     @Inject(method = "handleAddEntity",
         at = @At(value = "INVOKE", shift = At.Shift.AFTER,
-            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/util/thread/BlockableEventLoop;)V"),
+            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V"),
         cancellable = true)
     private void handleShipMountingEntity(final ClientboundAddEntityPacket packet, final CallbackInfo ci) {
         if (packet.getType().equals(ValkyrienSkiesMod.SHIP_MOUNTING_ENTITY_TYPE)) {
@@ -51,15 +56,15 @@ public class MixinClientPacketListener {
             final double d = packet.getX();
             final double e = packet.getY();
             final double f = packet.getZ();
-            final Entity entity = ValkyrienSkiesMod.SHIP_MOUNTING_ENTITY_TYPE.create(level);
+            final Entity entity = ValkyrienSkiesMod.SHIP_MOUNTING_ENTITY_TYPE.create(level, EntitySpawnReason.LOAD);
             final int i = packet.getId();
             entity.syncPacketPositionCodec(d, e, f);
-            entity.moveTo(d, e, f);
+            entity.snapTo(d, e, f);
             entity.setXRot((float) (packet.getXRot() * 360) / 256.0f);
             entity.setYRot((float) (packet.getYRot() * 360) / 256.0f);
             entity.setId(i);
             entity.setUUID(packet.getUUID());
-            this.level.putNonPlayerEntity(i, entity);
+            this.level.addEntity(entity);
         }
     }
 
@@ -86,18 +91,44 @@ public class MixinClientPacketListener {
      * When mc receives a tp packet it lerps it between 2 positions in 3 steps, this is bad for ships it gets stuck in a
      * unloaded chunk clientside and stays there until rejoining the server.
      */
-    @WrapOperation(method = "handleTeleportEntity", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/world/entity/Entity;lerpTo(DDDFFIZ)V"))
-    private void teleportingWithNoStep(final Entity instance,
-        final double x, final double y, final double z,
-        final float yRot, final float xRot,
-        final int lerpSteps, final boolean teleport, final Operation<Void> lerpTo) {
-        if (VSGameUtilsKt.getLoadedShipManagingPos(instance.level(), instance.getX(), instance.getY(), instance.getZ()) !=
+    @WrapOperation(method = "setValuesFromPositionPacket", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/Entity;moveOrInterpolateTo(Lnet/minecraft/world/phys/Vec3;FF)V"))
+    private static void teleportingWithNoStep(final Entity instance, final Vec3 position,
+        final float yRot, final float xRot, final Operation<Void> moveOrInterpolateTo) {
+        vs$moveWithNoStep(instance, position, () -> moveOrInterpolateTo.call(instance, position, yRot, xRot));
+    }
+
+    /**
+     * Since 1.21.2 absolute entity movement has its own packet, so it needs the same treatment as
+     * {@link #teleportingWithNoStep}.
+     */
+    @WrapOperation(method = "handleEntityPositionSync", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/Entity;moveOrInterpolateTo(Lnet/minecraft/world/entity/PositionPath;FF)V"))
+    private void syncingPositionWithNoStep(final Entity instance, final PositionPath path,
+        final float yRot, final float xRot, final Operation<Void> moveOrInterpolateTo) {
+        vs$moveWithNoStep(instance, path.endPosition(), () -> moveOrInterpolateTo.call(instance, path, yRot, xRot));
+    }
+
+    @Unique
+    private static void vs$moveWithNoStep(final Entity instance, final Vec3 position, final Runnable moveOrInterpolateTo) {
+        if (VSGameUtilsKt.getLoadedShipManagingPos(instance.level(), instance.getX(), instance.getY(), instance.getZ()) ==
             null) {
-            instance.setPos(x, y, z);
-            lerpTo.call(instance, x, y, z, yRot, xRot, 1, teleport);
+            moveOrInterpolateTo.run();
+            return;
+        }
+        instance.setPos(position);
+        if (instance.getInterpolation() instanceof final AbstractInterpolationHandlerAccessor interpolation) {
+            final int steps = interpolation.getInterpolationSteps();
+            // Drop the steps that are still queued, then do the new movement in a single step
+            instance.getInterpolation().cancel();
+            interpolation.setInterpolationSteps(Math.min(steps, 1));
+            try {
+                moveOrInterpolateTo.run();
+            } finally {
+                interpolation.setInterpolationSteps(steps);
+            }
         } else {
-            lerpTo.call(instance, x, y, z, yRot, xRot, lerpSteps, teleport);
+            moveOrInterpolateTo.run();
         }
     }
 }

@@ -3,28 +3,20 @@ package org.valkyrienskies.mod.mixin.feature.sound.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.audio.Listener;
+import com.mojang.blaze3d.audio.ListenerTransform;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
 import net.minecraft.client.sounds.SoundEngine;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.valkyrienskies.core.api.ships.ClientShip;
 import org.valkyrienskies.mod.client.audio.VelocityTickableSoundInstance;
-import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.config.VSGameConfig;
-import org.valkyrienskies.mod.common.util.EntityDraggingInformation;
-import org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider;
-import org.valkyrienskies.mod.common.util.VectorConversionsMCKt;
 import org.valkyrienskies.mod.mixinducks.client.player.LocalPlayerDuck;
 import org.valkyrienskies.mod.mixinducks.com.mojang.blaze3d.audio.HasOpenALVelocity;
 
@@ -40,18 +32,12 @@ public abstract class MixinSoundEngine {
     @Unique
     private static final double SCALE_SCALER = 1.0 / 20;
 
-    @Shadow
-    protected abstract float calculateVolume(SoundInstance sound);
-
-    @Shadow
-    protected abstract float calculatePitch(SoundInstance sound);
-
     @WrapOperation(
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/client/resources/sounds/TickableSoundInstance;tick()V"
         ),
-        method = "tickNonPaused"
+        method = "tickInGameSound"
     )
     private void tickSoundInstance(final TickableSoundInstance soundInstance, final Operation<Void> ticker) {
         ticker.call(soundInstance);
@@ -68,7 +54,7 @@ public abstract class MixinSoundEngine {
             target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;",
             ordinal = 0
         ),
-        method = "tickNonPaused"
+        method = "tickInGameSound"
     )
     private Object redirectGet(final Map<?, ?> instance, final Object obj, final Operation<Object> get) {
         final Object handle0 = get.call(instance, obj);
@@ -80,34 +66,29 @@ public abstract class MixinSoundEngine {
             return handle0;
         }
 
-        final float volume = this.calculateVolume(soundInstance);
-        final float pitch = this.calculatePitch(soundInstance);
-        final Vec3 vec3 = new Vec3(soundInstance.getX(), soundInstance.getY(), soundInstance.getZ());
         final Vector3dc velocity = soundInstance.getVelocity();
         final double scale = VSGameConfig.CLIENT.getSoundEffect().getDopplerEffectScale();
 
         handle.execute(channel -> {
-            channel.setVolume(volume);
-            channel.setPitch(pitch);
-            channel.setSelfPosition(vec3);
             ((HasOpenALVelocity) channel).setVelocity(
                 scale == SCALE_SCALER
                     ? velocity
                     : new Vector3d(velocity).mul(scale / SCALE_SCALER)
             );
         });
-        return null;
+        // Vanilla sets the volume, pitch and position, and refreshes the subtitles of looping sounds
+        return handle0;
     }
 
     @SuppressWarnings("unused")
     @WrapOperation(
         at = @At(
             value = "INVOKE",
-            target = "Lcom/mojang/blaze3d/audio/Listener;setListenerPosition(Lnet/minecraft/world/phys/Vec3;)V"
+            target = "Lcom/mojang/blaze3d/audio/Listener;setTransform(Lcom/mojang/blaze3d/audio/ListenerTransform;)V"
         ),
         method = "*"
     )
-    private void injectListenerVelocity(final Listener listener, final Vec3 position, final Operation<Void> setListenerPosition) {
+    private void injectListenerVelocity(final Listener listener, final ListenerTransform transform, final Operation<Void> setTransform) {
         if (VSGameConfig.CLIENT.getSoundEffect().getEnableDopplerEffect()) {
             final LocalPlayer player = Minecraft.getInstance().player;
             final Vector3dc velocity = player == null ? new Vector3d() : ((LocalPlayerDuck) (player)).vs$getVelocity();
@@ -118,6 +99,6 @@ public abstract class MixinSoundEngine {
                     : new Vector3d(velocity).mul(scale / SCALE_SCALER)
             );
         }
-        setListenerPosition.call(listener, position);
+        setTransform.call(listener, transform);
     }
 }

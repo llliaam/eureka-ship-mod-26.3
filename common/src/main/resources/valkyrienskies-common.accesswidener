@@ -40,3 +40,4 @@ accessible method net/minecraft/world/level/chunk/LevelChunk$RebindableTickingBl
 accessible class net/minecraft/server/level/ServerLevel$EntityCallbacks
 accessible class net/minecraft/server/level/ServerPlayer$RespawnPosAngle
 mutable field net/minecraft/world/level/chunk/ChunkAccess blendingData Lnet/minecraft/world/level/levelgen/blending/BlendingData;
+accessible field net/minecraft/world/entity/Avatar STANDING_DIMENSIONS Lnet/minecraft/world/entity/EntityDimensions;

@@ -19,7 +19,7 @@ public class MixinSimpleSoundInstance {
 
     @Inject(
         at = @At("HEAD"),
-        method = "forRecord",
+        method = "forJukeboxSong",
         cancellable = true
     )
     private static void forRecord(final SoundEvent sound, final Vec3 pos,

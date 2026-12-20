@@ -160,8 +160,12 @@ public abstract class MixinMinecraft
         shipObjectWorld = null;
     }
 
+    // 1.20.1 had a single clearLevel method, 26.3 splits it into leaving the world and going back to the configuration phase
     @Inject(
-        method = "clearLevel",
+        method = {
+            "clearClientLevel(Lnet/minecraft/client/gui/screens/Screen;)V",
+            "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V"
+        },
         at = @At("TAIL")
     )
     private void postClearLevel(final CallbackInfo ci) {

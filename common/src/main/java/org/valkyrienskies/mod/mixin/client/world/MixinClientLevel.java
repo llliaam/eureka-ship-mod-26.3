@@ -6,13 +6,12 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientLevel.ClientLevelData;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,16 +24,16 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3ic;
 import org.joml.primitives.AABBd;
 import org.joml.primitives.AABBdc;
@@ -80,6 +79,11 @@ public abstract class MixinClientLevel implements IShipObjectWorldClientProvider
     }
 
     @Shadow
+    private @Nullable Block getMarkerParticleTarget() {
+        throw new AssertionError();
+    }
+
+    @Shadow
     @Final
     private ClientChunkCache chunkSource;
     // Map from ChunkPos to the list of voxel chunks that chunk owns
@@ -92,8 +96,8 @@ public abstract class MixinClientLevel implements IShipObjectWorldClientProvider
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void postInit(ClientPacketListener clientPacketListener, ClientLevelData clientLevelData,
-        ResourceKey resourceKey, Holder holder, int i, int j, Supplier supplier, LevelRenderer levelRenderer,
-        boolean bl, long l, CallbackInfo ci) {
+        ResourceKey resourceKey, Holder holder, int i, int j, LevelExtractor levelExtractor,
+        boolean bl, long l, int seaLevel, CallbackInfo ci) {
         if (getShipObjectWorld() != null) {
             DimensionParametersResolver.Parameters params = DimensionParametersResolver.INSTANCE.getDimensionMap().get(
                 VSGameUtilsKt.getDimensionId((ClientLevel) (Object) this)
@@ -131,19 +135,11 @@ public abstract class MixinClientLevel implements IShipObjectWorldClientProvider
         method = "animateTick"
     )
     private void afterAnimatedTick(final int posX, final int posY, final int posZ, final CallbackInfo ci) {
-        boolean holdingBarrierItem = false;
-        if (this.minecraft.gameMode.getPlayerMode() == GameType.CREATIVE) {
-            for (final ItemStack itemStack : this.minecraft.player.getHandSlots()) {
-                if (itemStack.getItem() == Blocks.BARRIER.asItem()) {
-                    holdingBarrierItem = true;
-                    break;
-                }
-            }
-        }
+        final Block markerParticleTarget = this.getMarkerParticleTarget();
         Player player = this.minecraft.player;
         assert player != null;
 
-        final double playerScale = player.getBbWidth() / Player.STANDING_DIMENSIONS.width;
+        final double playerScale = player.getBbWidth() / Avatar.STANDING_DIMENSIONS.width();
 
 
         // use more precise player position, since ship blocks aren't locked to the grid of integer coordinates in world space
@@ -186,10 +182,10 @@ public abstract class MixinClientLevel implements IShipObjectWorldClientProvider
                 VectorConversionsKt.expand(shipVoxelAABB, 1, temp5).intersection(smallerBBTransformed);
 
             if (biggerBBIntersection.isValid()) {
-                animateTickVS(biggerBBIntersection, biggerBBProbability, holdingBarrierItem);
+                animateTickVS(biggerBBIntersection, biggerBBProbability, markerParticleTarget);
             }
             if (smallerBBIntersection.isValid()) {
-                animateTickVS(smallerBBIntersection, smallerBBProbability, holdingBarrierItem);
+                animateTickVS(smallerBBIntersection, smallerBBProbability, markerParticleTarget);
             }
         }
     }
@@ -198,7 +194,7 @@ public abstract class MixinClientLevel implements IShipObjectWorldClientProvider
     private void animateTickVS(
         final AABBic region,
         final double regionBlockProbability,
-        final boolean holdingBarrierItem
+        final @Nullable Block markerParticleTarget
     ) {
         final int volume = (region.maxX() - region.minX() + 1) * (region.maxY() - region.minY() + 1)
             * (region.maxZ() - region.minZ() + 1);
@@ -251,7 +247,7 @@ public abstract class MixinClientLevel implements IShipObjectWorldClientProvider
                 }
             }
 
-            if (holdingBarrierItem && blockState.is(Blocks.BARRIER)) {
+            if (markerParticleTarget == blockState.getBlock()) {
                 thisAsClientLevel.addParticle(new BlockParticleOption(ParticleTypes.BLOCK_MARKER, blockState),
                     (double) posX + 0.5, (double) posY + 0.5,
                     (double) posZ + 0.5, 0.0, 0.0, 0.0);

@@ -5,6 +5,7 @@
   "plugin": "org.valkyrienskies.mod.mixin.ValkyrienCommonMixinConfigPlugin",
   "mixins": [
     "accessors.entity.EntityAccessor",
+    "accessors.entity.AbstractInterpolationHandlerAccessor",
     "accessors.network.protocol.game.ClientboundSectionBlocksUpdatePacketAccessor",
     "accessors.resource.ResourceKeyAccessor",
     "accessors.server.level.ChunkMapAccessor",
@@ -155,7 +156,6 @@
     "feature.render_leashes.MixinMobRenderer",
     "feature.render_pathfinding.MixinDebugRenderer",
     "feature.render_ship_debug_bb.MixinDebugRenderer",
-    "feature.world_weather.MixinLevelRenderer",
     "feature.seamless_copy.MixinClientPacketListener",
     "feature.ship_debug_overlay.MixinDebugScreenOverlay",
     "feature.shipyard_entities.MixinClientLevel",
@@ -174,7 +174,9 @@
     "mod_compat.vanilla_renderer.MixinViewAreaVanilla",
     "mod_compat.vanilla_renderer.RenderChunkInfoAccessor",
     "realms.MixinRealmsConnect",
-    "feature.world_border.MixinClientLevel"
+    "feature.world_border.MixinClientLevel",
+    "feature.world_weather.MixinClientLevel",
+    "feature.world_weather.MixinWeatherEffectRenderer"
   ],
   "injectors": {
     "defaultRequire": 1

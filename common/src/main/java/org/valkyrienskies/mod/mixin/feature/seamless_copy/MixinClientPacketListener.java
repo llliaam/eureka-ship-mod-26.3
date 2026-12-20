@@ -56,14 +56,14 @@ public class MixinClientPacketListener implements SeamlessCopyClientPacketListen
     @Inject(
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/util/thread/BlockableEventLoop;)V",
+            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V",
             shift = Shift.AFTER
         ),
         method = "handleLevelChunkWithLight",
         cancellable = true
     )
     private void beforeHandleLevelChunk(final ClientboundLevelChunkWithLightPacket packet, final CallbackInfo ci) {
-        if (level != null && chunks.queue(packet.getX(), packet.getZ(), packet, level)) {
+        if (level != null && chunks.queue(packet.x(), packet.z(), packet, level)) {
             ci.cancel();
         }
     }
@@ -71,7 +71,7 @@ public class MixinClientPacketListener implements SeamlessCopyClientPacketListen
     @Inject(
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/util/thread/BlockableEventLoop;)V",
+            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V",
             shift = Shift.AFTER
         ),
         method = "handleChunkBlocksUpdate",
@@ -88,7 +88,7 @@ public class MixinClientPacketListener implements SeamlessCopyClientPacketListen
     @Inject(
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/util/thread/BlockableEventLoop;)V",
+            target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V",
             shift = Shift.AFTER
         ),
         method = "handleBlockUpdate",
