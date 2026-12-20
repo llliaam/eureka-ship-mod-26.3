@@ -3,6 +3,9 @@ package org.valkyrienskies.mod.mixin.feature.conduit_fix;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityReference;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -48,9 +51,8 @@ public class ConduitMixin extends BlockEntity {
         require = 0
     )
     private static boolean closerThan2(final BlockPos instance, final Vec3i vec3i, final double distance,
-        final Level level,
-        final BlockPos blockPos, final BlockState blockState, final List<BlockPos> list,
-        final ConduitBlockEntity conduitBlockEntity) {
-        return closerThan(instance, vec3i, distance, level, blockPos, list);
+        final EntityReference<LivingEntity> target, final ServerLevel level, final BlockPos pos,
+        final boolean isActive) {
+        return closerThan(instance, vec3i, distance, level, pos, null);
     }
 }

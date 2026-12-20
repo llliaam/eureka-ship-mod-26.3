@@ -148,3 +148,10 @@ liam and the other players use Sodium and Iris on the client. So the Sodium ship
   - `ChunkTracker.updateMerged`, `RenderSection.getSquaredDistance`, `isEntityVisible` ported with the same logic.
   - The Fabric-only `compat/sodium/MixinSodiumWorldRenderer` was merged into the common one.
 - Not covered, same as 1.20.1: occlusion culling of ship sections, translucency sorting relative to the ship camera.
+
+## First runtime start (dev client)
+- Final jar: 26.3 has no remapJar, so the Fabric `jar` task now takes the shadow jar's content (vs-core etc.) and Loom nests the included jars into it (the jar was empty before; see Phase 1 note).
+- Dev runtime: the common source set is grouped into the `valkyrienskies` mod (`loom.mods`), as Architectury did, so the access widener and common mixin config are found.
+- Every VS2 mixin target was force-loaded once in the dev client (vanilla and with Sodium 0.9.2) with no apply errors. Fixed on the way:
+  - `Entity.calculateViewVector`/`calculateUpVector` are static in 26.3. The ship rotation is applied at the same call sites that called them in 1.20.1 (`getViewVector`, `getLookAngle`, `getHandHoldingItemAngle`, `getUpVector`), checked against the 1.20.1 bytecode. New 26.3 callers (`getHeadLookAngle`, `Item`, `LivingEntity`, nautilus) are not wrapped, same as 1.20.1 where they did not exist or did their own math.
+  - `ConduitBlockEntity.updateDestroyTarget`, `PlayerList.placeNewPlayer`, `LandRandomPos.generateRandomPosTowardDirection`: handler arguments updated to the 26.3 signatures.

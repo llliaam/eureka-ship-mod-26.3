@@ -4,6 +4,14 @@ plugins {
 
 loom {
     accessWidenerPath = project(":common").file("src/main/resources/valkyrienskies-common.accesswidener")
+
+    // In the dev runtime the common classes and resources belong to this mod (Architectury did this in 1.20.1)
+    mods {
+        register("valkyrienskies") {
+            sourceSet("main")
+            sourceSet("main", ":common")
+        }
+    }
 }
 
 configurations {
@@ -52,5 +60,15 @@ shadowJar {
     dependencies {
         exclude(dependency("org.jetbrains.kotlin:.*:.*")) // Don't shade kotlin!
         exclude(dependency("org.apache.commons:commons-lang3:.*")) // Don't shade apache-commons, see #617
+    }
+}
+
+// 1.20.1 (Architectury Loom) built the mod jar with remapJar from the shadow jar. 26.3 is not obfuscated, so there
+// is no remapJar: the jar task, which Loom also uses to nest the included jars, takes the shadow jar's content.
+jar {
+    dependsOn shadowJar
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(zipTree(shadowJar.archiveFile)) {
+        exclude "fabric.mod.json"
     }
 }

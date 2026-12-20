@@ -295,7 +295,33 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
      * Additionally, this has to have dragging information included or it breaks. This is because of reasons that I literally
      * do not know or understand, but minecraft's rendering pipeline is like that.
      */
-    @Inject(method = "calculateViewVector", at = @At("HEAD"), cancellable = true)
+    // 26.3: calculateViewVector and calculateUpVector are static, so the ship rotation is applied at the call sites
+    // that called the (then instance) methods in 1.20.1: getViewVector, getLookAngle, getHandHoldingItemAngle, and
+    // getUpVector through calculateUpVector (which was calculateViewVector(xRot - 90, yRot)).
+    @WrapOperation(method = {"getViewVector", "getLookAngle", "getHandHoldingItemAngle"},
+        at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;calculateViewVector(FF)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 wrapCalculateViewVector(final float xRot, final float yRot, final Operation<Vec3> original) {
+        final Vec3 shipViewVector = vs$shipViewVector(xRot, yRot);
+        return shipViewVector != null ? shipViewVector : original.call(xRot, yRot);
+    }
+
+    @WrapOperation(method = "getUpVector",
+        at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;calculateUpVector(FF)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 wrapCalculateUpVector(final float xRot, final float yRot, final Operation<Vec3> original) {
+        final Vec3 shipViewVector = vs$shipViewVector(xRot - 90.0F, yRot);
+        return shipViewVector != null ? shipViewVector : original.call(xRot, yRot);
+    }
+
+    @Unique
+    private Vec3 vs$shipViewVector(final float xRot, final float yRot) {
+        final CallbackInfoReturnable<Vec3> cir = new CallbackInfoReturnable<>("calculateViewVector", true);
+        preCalculateViewVector(xRot, yRot, cir);
+        return cir.getReturnValue();
+    }
+
+    @Unique
     private void preCalculateViewVector(final float xRot, final float yRot, final CallbackInfoReturnable<Vec3> cir) {
         final LoadedShip shipMountedTo = VSGameUtilsKt.getShipMountedTo(Entity.class.cast(this));
         if (shipMountedTo == null) {
