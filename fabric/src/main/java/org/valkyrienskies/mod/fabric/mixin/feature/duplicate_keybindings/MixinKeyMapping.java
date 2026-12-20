@@ -3,6 +3,7 @@ package org.valkyrienskies.mod.fabric.mixin.feature.duplicate_keybindings;
 import com.google.common.collect.Maps;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.InputConstants.Key;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Final;
@@ -16,7 +17,7 @@ import org.valkyrienskies.mod.common.config.VSKeyBindings;
 
 /**
  * This Mixin makes it so VS2 keybindings are pressed even when there exists another keybinding bound to the set same
- * key.
+ * key. Vanilla also supports this now, so this only steps in for keybindings vanilla does not press itself.
  */
 @Mixin(KeyMapping.class)
 public class MixinKeyMapping {
@@ -25,7 +26,7 @@ public class MixinKeyMapping {
 
     @Shadow
     @Final
-    private static Map<InputConstants.Key, KeyMapping> MAP;
+    private static Map<InputConstants.Key, List<KeyMapping>> MAP;
 
     @Shadow
     @Final
@@ -36,9 +37,9 @@ public class MixinKeyMapping {
 
     @Inject(method = "click", at = @At("HEAD"))
     private static void preClick(final InputConstants.Key key, final CallbackInfo callbackInfo) {
-        final KeyMapping originalKeyMapping = MAP.get(key);
+        final List<KeyMapping> originalKeyMappings = MAP.get(key);
         final KeyMapping vs2KeyMapping = VS2_KEYMAP.get(key);
-        if (vs2KeyMapping != null && originalKeyMapping != vs2KeyMapping) {
+        if (vs2KeyMapping != null && (originalKeyMappings == null || !originalKeyMappings.contains(vs2KeyMapping))) {
             final KeyMappingAccessor keyMappingAccessor = (KeyMappingAccessor) vs2KeyMapping;
             keyMappingAccessor.setClickCount(keyMappingAccessor.getClickCount() + 1);
         }
@@ -46,9 +47,9 @@ public class MixinKeyMapping {
 
     @Inject(method = "set", at = @At("HEAD"))
     private static void preSet(final InputConstants.Key key, final boolean bl, final CallbackInfo callbackInfo) {
-        final KeyMapping originalKeyMapping = MAP.get(key);
+        final List<KeyMapping> originalKeyMappings = MAP.get(key);
         final KeyMapping vs2KeyMapping = VS2_KEYMAP.get(key);
-        if (vs2KeyMapping != null && originalKeyMapping != vs2KeyMapping) {
+        if (vs2KeyMapping != null && (originalKeyMappings == null || !originalKeyMappings.contains(vs2KeyMapping))) {
             vs2KeyMapping.setDown(bl);
         }
     }
@@ -64,7 +65,10 @@ public class MixinKeyMapping {
         }
     }
 
-    @Inject(method = "<init>", at = @At("RETURN"), remap = false)
+    @Inject(
+        method = "<init>(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$Type;ILnet/minecraft/client/KeyMapping$Category;I)V",
+        at = @At("RETURN")
+    )
     private void postInit(final CallbackInfo callbackInfo) {
         final KeyMapping thisAsKeyMapping = KeyMapping.class.cast(this);
         if (VSKeyBindings.INSTANCE.isKeyMappingFromVS2(thisAsKeyMapping)) {

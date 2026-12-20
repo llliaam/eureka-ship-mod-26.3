@@ -8,8 +8,9 @@ import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
 import org.valkyrienskies.mod.api.BlockEntityPhysicsListener
 import org.valkyrienskies.mod.common.blockentity.TestAntigravBlockEntity
+import org.valkyrienskies.mod.common.util.vsBlockKey
 
-object TestAntigravBlock: Block(Properties.of().strength(1.0f, 120.0f).sound(SoundType.STONE)), EntityBlock {
+object TestAntigravBlock: Block(Properties.of().setId(vsBlockKey("test_antigrav")).strength(1.0f, 120.0f).sound(SoundType.STONE)), EntityBlock {
 
     override fun newBlockEntity(
         blockPos: BlockPos, blockState: BlockState

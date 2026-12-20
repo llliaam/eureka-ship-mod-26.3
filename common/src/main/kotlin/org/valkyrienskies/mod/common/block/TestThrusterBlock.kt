@@ -21,8 +21,9 @@ import org.valkyrienskies.core.api.util.GameTickOnly
 import org.valkyrienskies.mod.common.blockentity.TestHingeBlockEntity
 import org.valkyrienskies.mod.common.blockentity.TestThrusterBlockEntity
 import org.valkyrienskies.mod.common.getLoadedShipManagingPos
+import org.valkyrienskies.mod.common.util.vsBlockKey
 
-object TestThrusterBlock : DirectionalBlock(Properties.of().strength(10.0f, 1200.0f).sound(SoundType.METAL)), EntityBlock {
+object TestThrusterBlock : DirectionalBlock(Properties.of().setId(vsBlockKey("test_thruster")).strength(10.0f, 1200.0f).sound(SoundType.METAL)), EntityBlock {
 
     init {
         this.registerDefaultState(this.stateDefinition.any().setValue(BlockStateProperties.POWERED, false).setValue(FACING, Direction.NORTH))

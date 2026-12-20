@@ -1,30 +1,24 @@
 package org.valkyrienskies.mod.fabric.common
 
-import dev.engine_room.flywheel.api.event.ReloadLevelRendererCallback
-import fuzs.forgeconfigapiport.api.config.v2.ForgeConfigRegistry
-import fuzs.forgeconfigapiport.api.config.v2.ModConfigEvents
+import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry
+import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents
 import net.fabricmc.api.EnvType
 import net.fabricmc.api.ModInitializer
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
-import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents
 import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents
 import net.fabricmc.fabric.api.`object`.builder.v1.block.entity.FabricBlockEntityTypeBuilder
 import net.fabricmc.fabric.api.`object`.builder.v1.entity.FabricDefaultAttributeRegistry
-import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader
 import net.fabricmc.loader.api.FabricLoader
-import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.entity.EntityRendererProvider.Context
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.PackType.SERVER_DATA
-import net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier
-import net.minecraft.server.packs.resources.ResourceManager
-import net.minecraft.util.profiling.ProfilerFiller
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.MobCategory
 import net.minecraft.world.item.BlockItem
@@ -32,7 +26,7 @@ import net.minecraft.world.item.CreativeModeTabs
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.Item.Properties
 import net.minecraft.world.level.block.Block
-import net.minecraftforge.fml.config.ModConfig
+import net.neoforged.fml.config.ModConfig
 import org.valkyrienskies.mod.client.EmptyRenderer
 import org.valkyrienskies.mod.client.VSPhysicsEntityModel
 import org.valkyrienskies.mod.client.VSPhysicsEntityRenderer
@@ -68,7 +62,6 @@ import org.valkyrienskies.mod.common.config.VSGameConfig
 import org.valkyrienskies.mod.common.config.VSKeyBindings
 import org.valkyrienskies.mod.common.entity.ShipMountingEntity
 import org.valkyrienskies.mod.common.entity.VSPhysicsEntity
-import org.valkyrienskies.mod.common.entity.handling.VSEntityManager
 import org.valkyrienskies.mod.common.hooks.VSGameEvents
 import org.valkyrienskies.mod.common.item.AreaAssemblerItem
 import org.valkyrienskies.mod.common.item.ConnectionCheckerItem
@@ -76,15 +69,9 @@ import org.valkyrienskies.mod.common.item.PhysicsEntityCreatorItem
 import org.valkyrienskies.mod.common.item.ShipAssemblerItem
 import org.valkyrienskies.mod.common.item.ShipCreatorItem
 import org.valkyrienskies.mod.common.item.ShipRemoverItem
-import org.valkyrienskies.mod.compat.LoadedMods
-import org.valkyrienskies.mod.compat.flywheel.FlywheelCompat
-import org.valkyrienskies.mod.compat.flywheel.ShipEmbeddingManager
-import org.valkyrienskies.mod.compat.hexcasting.HexcastingCompat
-import org.valkyrienskies.mod.fabric.compat.dynmap.FabricDynmapHandler
-import org.valkyrienskies.mod.fabric.compat.hexcasting.FabricShipAmbit
+import org.valkyrienskies.mod.common.util.vsEntityTypeKey
+import org.valkyrienskies.mod.common.util.vsItemKey
 import org.valkyrienskies.mod.util.ClientConnectivityUpdateQueue
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 
 class ValkyrienSkiesModFabric : ModInitializer {
@@ -96,7 +83,7 @@ class ValkyrienSkiesModFabric : ModInitializer {
     override fun onInitialize() {
         if (hasInitialized.getAndSet(true)) return
 
-        ForgeConfigRegistry.INSTANCE.apply {
+        ConfigRegistry.INSTANCE.apply {
             register(ValkyrienSkiesMod.MOD_ID, ModConfig.Type.SERVER, VSConfigUpdater.CORE_SERVER_SPEC, "valkyrienskies/vs-core-server.toml")
             register(ValkyrienSkiesMod.MOD_ID, ModConfig.Type.SERVER, VSConfigUpdater.SERVER_SPEC, "valkyrienskies/valkyrienskies-server.toml")
             register(ValkyrienSkiesMod.MOD_ID, ModConfig.Type.COMMON, VSConfigUpdater.COMMON_SPEC, "valkyrienskies/valkyrienskies-common.toml")
@@ -113,36 +100,36 @@ class ValkyrienSkiesModFabric : ModInitializer {
         ValkyrienSkiesMod.TEST_THRUSTER = TestThrusterBlock
         ValkyrienSkiesMod.TEST_ANTIGRAV = TestAntigravBlock
         ValkyrienSkiesMod.CONNECTION_CHECKER_ITEM = ConnectionCheckerItem(
-            Properties(),
+            Properties().setId(vsItemKey("connection_checker")),
             { 1.0 },
             { VSGameConfig.SERVER.minScaling }
         )
         ValkyrienSkiesMod.SHIP_CREATOR_ITEM = ShipCreatorItem(
-            Properties(),
+            Properties().setId(vsItemKey("ship_creator")),
             { 1.0 },
             { VSGameConfig.SERVER.minScaling }
         )
         ValkyrienSkiesMod.SHIP_REMOVER_ITEM = ShipRemoverItem(
-            Properties()
+            Properties().setId(vsItemKey("ship_remover"))
         )
-        ValkyrienSkiesMod.SHIP_ASSEMBLER_ITEM = ShipAssemblerItem(Properties())
+        ValkyrienSkiesMod.SHIP_ASSEMBLER_ITEM = ShipAssemblerItem(Properties().setId(vsItemKey("ship_assembler")))
         ValkyrienSkiesMod.AREA_ASSEMBLER_ITEM = AreaAssemblerItem(
-            Properties(),
+            Properties().setId(vsItemKey("area_assembler")),
             { 1.0 },
             { VSGameConfig.SERVER.minScaling }
         )
         ValkyrienSkiesMod.SHIP_CREATOR_ITEM_SMALLER = ShipCreatorItem(
-            Properties(),
+            Properties().setId(vsItemKey("ship_creator_smaller")),
             { VSGameConfig.SERVER.miniShipSize },
             { VSGameConfig.SERVER.minScaling }
         )
-        ValkyrienSkiesMod.PHYSICS_ENTITY_CREATOR_ITEM = PhysicsEntityCreatorItem(Properties())
+        ValkyrienSkiesMod.PHYSICS_ENTITY_CREATOR_ITEM = PhysicsEntityCreatorItem(Properties().setId(vsItemKey("physics_entity_creator")))
 
         ValkyrienSkiesMod.SHIP_MOUNTING_ENTITY_TYPE = EntityType.Builder.of(
             ::ShipMountingEntity,
             MobCategory.MISC
         ).sized(.3f, .3f)
-            .build(Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "ship_mounting_entity").toString())
+            .build(vsEntityTypeKey("ship_mounting_entity"))
 
         ValkyrienSkiesMod.PHYSICS_ENTITY_TYPE = EntityType.Builder.of(
             ::VSPhysicsEntity,
@@ -150,7 +137,7 @@ class ValkyrienSkiesModFabric : ModInitializer {
         ).sized(1f, 1f)
             .updateInterval(1)
             .clientTrackingRange(10)
-            .build(Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_physics_entity").toString())
+            .build(vsEntityTypeKey("vs_physics_entity"))
 
         ValkyrienSkiesMod.TEST_HINGE_BLOCK_ENTITY_TYPE =
             FabricBlockEntityTypeBuilder.create(::TestHingeBlockEntity, ValkyrienSkiesMod.TEST_HINGE).build()
@@ -166,8 +153,6 @@ class ValkyrienSkiesModFabric : ModInitializer {
         ValkyrienSkiesMod.init()
 
         if (isClient) onInitializeClient()
-
-        VSEntityManager.registerContraptionHandler(ContraptionShipyardEntityHandlerFabric)
 
         registerBlockAndItem("test_chair", ValkyrienSkiesMod.TEST_CHAIR)
         registerBlockAndItem("test_hinge", ValkyrienSkiesMod.TEST_HINGE)
@@ -234,7 +219,7 @@ class ValkyrienSkiesModFabric : ModInitializer {
         //     ValkyrienSkiesMod.createCreativeTab()
         // )
 
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.OP_BLOCKS).register { event ->
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.OP_BLOCKS).register { event ->
             event.accept(TEST_CHAIR.asItem())
             event.accept(TEST_HINGE.asItem())
             event.accept(TEST_FLAP.asItem())
@@ -258,60 +243,16 @@ class ValkyrienSkiesModFabric : ModInitializer {
         val loader1 = MassDatapackResolver.loader // the get makes a new instance so get it only once
         val loader2 = VSEntityHandlerDataLoader // the get makes a new instance so get it only once
         val loader3 = DimensionParametersResolver
-        ResourceManagerHelper.get(SERVER_DATA)
-            .registerReloadListener(object : IdentifiableResourceReloadListener {
-                override fun getFabricId(): Identifier {
-                    return Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_mass")
-                }
-
-                override fun reload(
-                    stage: PreparationBarrier,
-                    resourceManager: ResourceManager,
-                    preparationsProfiler: ProfilerFiller,
-                    reloadProfiler: ProfilerFiller,
-                    backgroundExecutor: Executor,
-                    gameExecutor: Executor
-                ): CompletableFuture<Void> {
-                    return loader1.reload(
-                        stage, resourceManager, preparationsProfiler, reloadProfiler,
-                        backgroundExecutor, gameExecutor
-                    ).thenAcceptBoth(
-                        loader2.reload(
-                            stage, resourceManager, preparationsProfiler, reloadProfiler,
-                            backgroundExecutor, gameExecutor
-                        )
-                    ) { _, _ -> }
-                }
-            })
-        ResourceManagerHelper.get(SERVER_DATA)
-            .registerReloadListener(object : IdentifiableResourceReloadListener {
-                override fun getFabricId(): Identifier {
-                    return Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_dimension_parameters")
-                }
-
-                override fun reload(
-                    stage: PreparationBarrier,
-                    resourceManager: ResourceManager,
-                    preparationsProfiler: ProfilerFiller,
-                    reloadProfiler: ProfilerFiller,
-                    backgroundExecutor: Executor,
-                    gameExecutor: Executor
-                ): CompletableFuture<Void> {
-                    return loader3.reload(
-                        stage, resourceManager, preparationsProfiler, reloadProfiler,
-                        backgroundExecutor, gameExecutor
-                    )
-                }
-            })
+        ResourceLoader.get(SERVER_DATA).apply {
+            registerReloadListener(Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_mass"), loader1)
+            registerReloadListener(Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_entities"), loader2)
+            registerReloadListener(
+                Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_dimension_parameters"), loader3
+            )
+        }
         CommonLifecycleEvents.TAGS_LOADED.register { _, _ ->
             VSGameEvents.tagsAreLoaded.emit(Unit)
         }
-
-        if (FabricLoader.getInstance().isModLoaded("dynmap"))
-            FabricDynmapHandler().register()
-
-        if (FabricLoader.getInstance().isModLoaded("hexcasting"))
-            HexcastingCompat.register(FabricShipAmbit::class.java)
     }
 
     /**
@@ -335,24 +276,18 @@ class ValkyrienSkiesModFabric : ModInitializer {
             )
         }
 
-        EntityModelLayerRegistry.registerModelLayer(
+        ModelLayerRegistry.registerModelLayer(
             VSPhysicsEntityModel.LAYER_LOCATION,
             VSPhysicsEntityModel.Companion::createBodyLayer
         )
 
         VSKeyBindings.clientSetup {
-            KeyBindingHelper.registerKeyBinding(it)
+            KeyMappingHelper.registerKeyMapping(it)
         }
 
         VSGameEvents.registriesCompleted.on {
             ClientConnectivityUpdateQueue.onRegistriesCompleted()
         }
-
-        if (LoadedMods.flywheel == LoadedMods.FlywheelVersion.V1) {
-            FlywheelCompat.initClient()
-        }
-        if(FabricLoader.getInstance().isModLoaded("flywheel")) ReloadLevelRendererCallback.EVENT.register(
-            ReloadLevelRendererCallback { event: ClientLevel? -> ShipEmbeddingManager.INSTANCE.unloadAllShip() })
     }
 
     private fun registerBlockAndItem(registryName: String, block: Block): Item {
@@ -360,7 +295,7 @@ class ValkyrienSkiesModFabric : ModInitializer {
             BuiltInRegistries.BLOCK, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, registryName),
             block
         )
-        val item = BlockItem(block, Properties())
+        val item = BlockItem(block, Properties().setId(vsItemKey(registryName)).useBlockDescriptionPrefix())
         Registry.register(BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, registryName), item)
         return item
     }

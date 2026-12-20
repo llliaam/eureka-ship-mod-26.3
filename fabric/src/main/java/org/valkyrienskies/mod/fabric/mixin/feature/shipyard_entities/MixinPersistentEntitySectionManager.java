@@ -39,7 +39,7 @@ public abstract class MixinPersistentEntitySectionManager implements OfLevel {
     @ModifyArg(
         method = "processUnloads",
         at = @At(
-            target = "Lit/unimi/dsi/fastutil/longs/LongSet;removeIf(Ljava/uti l/function/LongPredicate;)Z",
+            target = "Lit/unimi/dsi/fastutil/longs/LongSet;removeIf(Ljava/util/function/LongPredicate;)Z",
             value = "INVOKE"
         )
     )

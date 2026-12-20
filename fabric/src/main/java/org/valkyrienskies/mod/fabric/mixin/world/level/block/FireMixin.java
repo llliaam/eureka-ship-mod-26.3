@@ -2,10 +2,9 @@ package org.valkyrienskies.mod.fabric.mixin.world.level.block;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -52,7 +51,7 @@ public abstract class FireMixin {
 
             final int i = state.getValue(AGE);
 
-            final boolean bl2 = level.getBiome(newPos).is(BiomeTags.INCREASED_FIRE_BURNOUT);
+            final boolean bl2 = level.environmentAttributes().getValue(EnvironmentAttributes.INCREASED_FIRE_BURNOUT, newPos);
             final int k = bl2 ? -50 : 0;
             this.checkBurnOut(level, newPos.east(), 300 + k, random, i);
             this.checkBurnOut(level, newPos.west(), 300 + k, random, i);
@@ -128,7 +127,7 @@ public abstract class FireMixin {
     }
 
     @Shadow
-    private BlockState getStateWithAge(final LevelAccessor level, final BlockPos pos, final int age) {
+    private BlockState getStateWithAge(final LevelReader level, final BlockPos pos, final int age) {
         return getStateWithAge(level, pos, age);
     }
 }

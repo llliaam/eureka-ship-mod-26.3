@@ -3,15 +3,14 @@ package org.valkyrienskies.mod.fabric.mixin.feature.fix_tp_ships_cross_dimension
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.TickingBlockEntity;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.blending.BlendingData;
 import org.jetbrains.annotations.Nullable;
@@ -25,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = LevelChunk.class, priority = 1500)
 public abstract class MixinLevelChunk extends ChunkAccess {
 
-    public MixinLevelChunk(ChunkPos arg, UpgradeData arg2, LevelHeightAccessor arg3, Registry<Biome> arg4, long l, @Nullable LevelChunkSection[] args, @Nullable BlendingData arg5) {
+    public MixinLevelChunk(ChunkPos arg, UpgradeData arg2, LevelHeightAccessor arg3, PalettedContainerFactory arg4, long l, @Nullable LevelChunkSection[] args, @Nullable BlendingData arg5) {
         super(arg, arg2, arg3, arg4, l, args, arg5);
     }
 

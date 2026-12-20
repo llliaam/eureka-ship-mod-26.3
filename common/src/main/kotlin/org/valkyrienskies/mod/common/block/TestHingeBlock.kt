@@ -44,13 +44,14 @@ import org.valkyrienskies.mod.common.dimensionId
 import org.valkyrienskies.mod.common.getShipManagingPos
 import org.valkyrienskies.mod.common.shipObjectWorld
 import org.valkyrienskies.mod.common.util.toJOML
+import org.valkyrienskies.mod.common.util.vsBlockKey
 import org.valkyrienskies.mod.util.getVector3d
 import org.valkyrienskies.mod.util.putVector3d
 import kotlin.math.roundToInt
 
 object TestHingeBlock :
     DirectionalBlock(
-        Properties.of().strength(10.0f, 1200.0f).sound(SoundType.METAL)
+        Properties.of().setId(vsBlockKey("test_hinge")).strength(10.0f, 1200.0f).sound(SoundType.METAL)
     ), EntityBlock, ICopyableBlock {
 
     private val EAST_AABB = box(0.0, 0.0, 0.0, 8.0, 16.0, 16.0)

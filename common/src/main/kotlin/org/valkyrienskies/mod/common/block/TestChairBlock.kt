@@ -24,10 +24,11 @@ import org.valkyrienskies.core.util.y
 import org.valkyrienskies.core.util.z
 import org.valkyrienskies.mod.common.ValkyrienSkiesMod
 import org.valkyrienskies.mod.common.util.toDoubles
+import org.valkyrienskies.mod.common.util.vsBlockKey
 
 object TestChairBlock :
     HorizontalDirectionalBlock(
-        Properties.of().strength(1.0f, 120.0f).sound(SoundType.WOOL)
+        Properties.of().setId(vsBlockKey("test_chair")).strength(1.0f, 120.0f).sound(SoundType.WOOL)
     ) {
     private val SEAT_AABB: VoxelShape = box(0.0, 0.0, 0.0, 16.0, 8.0, 16.0)
 
