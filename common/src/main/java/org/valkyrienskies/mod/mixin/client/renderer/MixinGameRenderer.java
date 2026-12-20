@@ -1,113 +1,46 @@
 package org.valkyrienskies.mod.mixin.client.renderer;
 
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Quaterniond;
-import org.joml.Quaternionf;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
-import org.joml.primitives.AABBdc;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.valkyrienskies.core.api.ships.ClientShip;
 import org.valkyrienskies.core.internal.world.VsiClientShipWorld;
-import org.valkyrienskies.mod.client.IVSCamera;
 import org.valkyrienskies.mod.common.IShipObjectWorldClientProvider;
-import org.valkyrienskies.mod.common.entity.ShipMountedToData;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
+import org.valkyrienskies.mod.common.entity.ShipMountedToData;
 import org.valkyrienskies.mod.common.util.EntityDragger;
 import org.valkyrienskies.mod.common.util.EntityDraggingInformation;
 import org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider;
-import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
-import org.valkyrienskies.mod.mixinducks.client.MinecraftDuck;
 
+/**
+ * The camera mounting and the far plane of 1.20.1 GameRenderer moved to {@link net.minecraft.client.Camera} in 26.3
+ * (see client.MixinCamera), crosshair picking moved to LocalPlayer (see client.player.MixinLocalPlayerPick).
+ */
 @Mixin(GameRenderer.class)
 public abstract class MixinGameRenderer {
 
     @Shadow
     @Final
     private Minecraft minecraft;
-    // region Mount the camera to the ship
-    @Shadow
-    @Final
-    private Camera mainCamera;
-
-    @Shadow
-    protected abstract double getFov(Camera camera, float f, boolean bl);
-
-    @Shadow
-    public abstract Matrix4f getProjectionMatrix(double d);
 
     /**
-     * {@link Entity#pick(double, float, boolean)} except the hit pos is not transformed
+     * 1.20.1 did this at the start of GameRenderer.render. In 26.3 the camera is set up in update() and entity render
+     * states are extracted in extract(), so this runs before update() and the positions are restored after extract().
      */
-    @Unique
-    private static HitResult entityRaycastNoTransform(
-        final Entity entity, final double maxDistance, final float tickDelta, final boolean includeFluids) {
-        final Vec3 vec3d = entity.getEyePosition(tickDelta);
-        final Vec3 vec3d2 = entity.getViewVector(tickDelta);
-        final Vec3 vec3d3 = vec3d.add(vec3d2.x * maxDistance, vec3d2.y * maxDistance, vec3d2.z * maxDistance);
-        return RaycastUtilsKt.clipIncludeShips(
-            entity.level(),
-            new ClipContext(
-                vec3d,
-                vec3d3,
-                ClipContext.Block.OUTLINE,
-                includeFluids ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE,
-                entity
-            ),
-            false
-        );
-    }
-
-    @WrapOperation(
-        method = "pick",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"
-        )
-    )
-    public HitResult modifyCrosshairTargetBlocks(final Entity receiver, final double maxDistance, final float tickDelta,
-        final boolean includeFluids, final Operation<HitResult> pick) {
-
-        final HitResult original = entityRaycastNoTransform(receiver, maxDistance, tickDelta, includeFluids);
-        ((MinecraftDuck) this.minecraft).vs$setOriginalCrosshairTarget(original);
-
-        return pick.call(receiver, maxDistance, tickDelta, includeFluids);
-    }
-
-    @WrapOperation(
-        method = "pick",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/phys/Vec3;distanceToSqr(Lnet/minecraft/world/phys/Vec3;)D"
-        )
-    )
-    public double correctDistanceChecks(final Vec3 instance, final Vec3 vec3, final Operation<Double> original) {
-        return VSGameUtilsKt.squaredDistanceBetweenInclShips(this.minecraft.level, instance, vec3, original);
-    }
-
-    @Inject(method = "render", at = @At("HEAD"))
-    private void preRender(final float tickDelta, final long startTime, final boolean tick, final CallbackInfo ci) {
+    @Inject(method = "update", at = @At("HEAD"))
+    private void preRender(final DeltaTracker deltaTracker, final CallbackInfo ci) {
+        // Same partial tick as the extraction of entities that are not frozen
+        final float tickDelta = deltaTracker.getGameTimeDeltaPartialTick(true);
         final ClientLevel clientWorld = minecraft.level;
         if (clientWorld != null) {
             // Update ship render transforms
@@ -198,8 +131,8 @@ public abstract class MixinGameRenderer {
         }
     }
 
-    @Inject(method = "render", at = @At("TAIL"))
-    private void postRender(final float tickDelta, final long startTime, final boolean tick, final CallbackInfo ci) {
+    @Inject(method = "extract", at = @At("TAIL"))
+    private void postRender(final DeltaTracker deltaTracker, final boolean advanceGameTime, final CallbackInfo ci) {
         final ClientLevel clientWorld = minecraft.level;
         if (clientWorld != null) {
             // Restore the entity last tick positions that were replaced during this frame
@@ -219,103 +152,5 @@ public abstract class MixinGameRenderer {
                 }
             }
         }
-    }
-
-    /**
-     * Mount the player's camera to the ship they are mounted on.
-     */
-    @WrapOperation(
-        method = "renderLevel",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;prepareCullFrustum(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/phys/Vec3;Lorg/joml/Matrix4f;)V"
-        )
-    )
-    private void setupCameraWithMountedShip(final LevelRenderer instance, final PoseStack ignore, final Vec3 vec3,
-        final Matrix4f matrix4f, final Operation<Void> prepareCullFrustum, final float partialTicks,
-        final long finishTimeNano, final PoseStack matrixStack) {
-
-        final ClientLevel clientLevel = minecraft.level;
-        final Entity player = minecraft.player;
-        if (clientLevel == null || player == null) {
-            prepareCullFrustum.call(instance, matrixStack, vec3, matrix4f);
-            return;
-        }
-
-        final ShipMountedToData shipMountedToData = VSGameUtilsKt.getShipMountedToData(player, partialTicks);
-        if (shipMountedToData == null) {
-            prepareCullFrustum.call(instance, matrixStack, vec3, matrix4f);
-            return;
-        }
-
-        final Entity playerVehicle = player.getVehicle();
-        if (playerVehicle == null) {
-            prepareCullFrustum.call(instance, matrixStack, vec3, matrix4f);
-            return;
-        }
-
-        // Update [matrixStack] to mount the camera to the ship
-
-        final Camera camera = this.mainCamera;
-        if (camera == null) {
-            prepareCullFrustum.call(instance, matrixStack, vec3, matrix4f);
-            return;
-        }
-
-        final ClientShip clientShip = (ClientShip) shipMountedToData.getShipMountedTo();
-
-        ((IVSCamera) camera).setupWithShipMounted(
-            this.minecraft.level,
-            this.minecraft.getCameraEntity() == null ? this.minecraft.player : this.minecraft.getCameraEntity(),
-            !this.minecraft.options.getCameraType().isFirstPerson(),
-            this.minecraft.options.getCameraType().isMirrored(),
-            partialTicks,
-            clientShip,
-            shipMountedToData.getMountPosInShip()
-        );
-
-        // Apply the ship render transform to [matrixStack]
-        final Quaternionf invShipRenderRotation = new Quaternionf(
-            clientShip.getRenderTransform().getShipToWorldRotation().conjugate(new Quaterniond())
-        );
-        matrixStack.mulPose(invShipRenderRotation);
-
-        // We also need to recompute [inverseViewRotationMatrix] after updating [matrixStack]
-        {
-            final Matrix3f matrix3f = new Matrix3f(matrixStack.last().normal());
-            matrix3f.invert();
-            RenderSystem.setInverseViewRotationMatrix(matrix3f);
-        }
-
-        // Camera FOV changes based on the position of the camera, so recompute FOV to account for the change of camera
-        // position.
-        final double fov = this.getFov(camera, partialTicks, true);
-
-        // Use [camera.getPosition()] instead of [vec3] because mounting the player to the ship has changed the camera
-        // position.
-        prepareCullFrustum.call(instance, matrixStack, camera.getPosition(),
-            this.getProjectionMatrix(Math.max(fov, this.minecraft.options.fov().get())));
-    }
-    // endregion
-
-    @ModifyReturnValue(method = "getDepthFar", at = @At("RETURN"))
-    public float includeShipsIn(final float originalDepth) {
-        float maxDistance = originalDepth;
-        for (final ClientShip ship : VSGameUtilsKt.getShipObjectWorld(Minecraft.getInstance()).getLoadedShips()) {
-            Vec3 cameraPos = this.mainCamera.getPosition();
-            AABBdc shipAABB = ship.getRenderAABB();
-            // find the furthest distance from the camera to the ship AABB corners
-            double furthestDistanceSq = 0;
-            double dMinX = shipAABB.minX() - cameraPos.x();  
-            double dMaxX = shipAABB.maxX() - cameraPos.x();  
-            double dMinY = shipAABB.minY() - cameraPos.y();  
-            double dMaxY = shipAABB.maxY() - cameraPos.y();  
-            double dMinZ = shipAABB.minZ() - cameraPos.z();  
-            double dMaxZ = shipAABB.maxZ() - cameraPos.z();  
-            double furthestDist = Math.sqrt(Math.max(dMinX * dMinX, dMaxX * dMaxX) + Math.max(dMinY * dMinY, dMaxY * dMaxY) + Math.max(dMinZ * dMinZ, dMaxZ * dMaxZ));  
-            maxDistance = Math.max(maxDistance, (float) furthestDist);  
-        }
-
-        return maxDistance;
     }
 }

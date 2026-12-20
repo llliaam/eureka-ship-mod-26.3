@@ -2,8 +2,10 @@ package org.valkyrienskies.mod.mixin.client;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -18,12 +20,14 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.HitResult.Type;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Quaterniond;
 import org.joml.Quaterniondc;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
+import org.joml.primitives.AABBdc;
 import org.joml.primitives.AABBi;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -39,6 +43,7 @@ import org.valkyrienskies.mod.api.ValkyrienSkies;
 import org.valkyrienskies.mod.client.IVSCamera;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.config.VSGameConfig;
+import org.valkyrienskies.mod.common.entity.ShipMountedToData;
 import org.valkyrienskies.mod.common.util.EntityDragger;
 import org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider;
 import org.valkyrienskies.mod.common.util.VectorConversionsMCKt;
@@ -50,7 +55,7 @@ public abstract class MixinCamera implements IVSCamera {
     @Shadow
     private boolean initialized;
     @Shadow
-    private BlockGetter level;
+    private @Nullable Level level;
     @Shadow
     private Entity entity;
     @Shadow
@@ -77,6 +82,10 @@ public abstract class MixinCamera implements IVSCamera {
     private float eyeHeightOld;
     @Shadow
     private Vec3 position;
+    @Shadow
+    private int matrixPropertiesDirty;
+    @Shadow
+    private float depthFar;
 
     @Unique
     private int vs$sealedGraceTicks = 0;
@@ -85,10 +94,10 @@ public abstract class MixinCamera implements IVSCamera {
     private BlockPos vs$lastSealedCheckPos = BlockPos.ZERO;
 
     @Shadow
-    protected abstract double getMaxZoom(double startingDistance);
+    protected abstract float getMaxZoom(float cameraDist);
 
     @Shadow
-    protected abstract void move(double distanceOffset, double verticalOffset, double horizontalOffset);
+    protected abstract void move(float forwards, float up, float right);
 
     @Shadow
     protected abstract void setPosition(double x, double y, double z);
@@ -121,7 +130,7 @@ public abstract class MixinCamera implements IVSCamera {
                 } else {
                     if (!VSGameUtilsKt.isBlockInShipyard(player.level(), BlockPos.containing(relativePosition))) {
                         // find overlapping ships
-                        ClientShipWorld shipWorld = VSGameUtilsKt.getShipObjectWorld(player.clientLevel);
+                        ClientShipWorld shipWorld = VSGameUtilsKt.getShipObjectWorld((ClientLevel) player.level());
                         for (ClientShip ship : shipWorld.getAllShips().getIntersecting(VectorConversionsMCKt.toJOML(player.getBoundingBox().inflate(1.0)))) {
                             relativePosition = VectorConversionsMCKt.toMinecraft(ship.getWorldToShip().transformPosition(VectorConversionsMCKt.toJOML(player.position()), new Vector3d()));
                             if (VSGameUtilsKt.isPositionSealed(player.level(), BlockPos.containing(relativePosition))) {
@@ -154,6 +163,59 @@ public abstract class MixinCamera implements IVSCamera {
         return original.call();
     }
 
+    /**
+     * Mount the player's camera to the ship they are mounted on.
+     *
+     * <p>1.20.1 did this in GameRenderer.renderLevel before prepareCullFrustum, and then rotated the pose stack by the
+     * ship. In 26.3 the camera computes its own frustum and view matrix from {@link #rotation}, right after it aligns
+     * with its entity, so mounting replaces that step and nothing else has to be rotated.
+     *
+     * <p>Also includes ships in the far plane distance (1.20.1: GameRenderer.getDepthFar), which 26.3 keeps here.
+     */
+    @WrapOperation(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;alignWithEntity(F)V"))
+    private void setupCameraWithMountedShip(final Camera instance, final float partialTicks,
+        final Operation<Void> alignWithEntity) {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final ClientLevel clientLevel = minecraft.level;
+        final Entity player = minecraft.player;
+        final ShipMountedToData shipMountedToData =
+            clientLevel == null || player == null ? null : VSGameUtilsKt.getShipMountedToData(player, partialTicks);
+        if (shipMountedToData == null || player.getVehicle() == null) {
+            alignWithEntity.call(instance, partialTicks);
+        } else {
+            this.setupWithShipMounted(
+                clientLevel,
+                minecraft.getCameraEntity() == null ? player : minecraft.getCameraEntity(),
+                !minecraft.options.getCameraType().isFirstPerson(),
+                minecraft.options.getCameraType().isMirrored(),
+                partialTicks,
+                (ClientShip) shipMountedToData.getShipMountedTo(),
+                shipMountedToData.getMountPosInShip()
+            );
+        }
+        this.depthFar = vs$includeShipsInDepthFar(this.depthFar);
+    }
+
+    @Unique
+    private float vs$includeShipsInDepthFar(final float originalDepth) {
+        float maxDistance = originalDepth;
+        for (final ClientShip ship : VSGameUtilsKt.getShipObjectWorld(Minecraft.getInstance()).getLoadedShips()) {
+            final Vec3 cameraPos = this.position;
+            final AABBdc shipAABB = ship.getRenderAABB();
+            // find the furthest distance from the camera to the ship AABB corners
+            final double dMinX = shipAABB.minX() - cameraPos.x();
+            final double dMaxX = shipAABB.maxX() - cameraPos.x();
+            final double dMinY = shipAABB.minY() - cameraPos.y();
+            final double dMaxY = shipAABB.maxY() - cameraPos.y();
+            final double dMinZ = shipAABB.minZ() - cameraPos.z();
+            final double dMaxZ = shipAABB.maxZ() - cameraPos.z();
+            final double furthestDist = Math.sqrt(Math.max(dMinX * dMinX, dMaxX * dMaxX)
+                + Math.max(dMinY * dMinY, dMaxY * dMaxY) + Math.max(dMinZ * dMinZ, dMaxZ * dMaxZ));
+            maxDistance = Math.max(maxDistance, (float) furthestDist);
+        }
+        return maxDistance;
+    }
+
     @Override
     public void setupWithShipMounted(final @NotNull BlockGetter level, final @NotNull Entity renderViewEntity,
         final boolean thirdPerson, final boolean thirdPersonReverse, final float partialTicks,
@@ -166,7 +228,7 @@ public abstract class MixinCamera implements IVSCamera {
             .add(playerBasePos);
 
         this.initialized = true;
-        this.level = level;
+        this.level = (Level) level;
         this.entity = renderViewEntity;
         this.detached = thirdPerson;
         this.setRotationWithShipTransform(renderViewEntity.getViewYRot(partialTicks),
@@ -184,29 +246,32 @@ public abstract class MixinCamera implements IVSCamera {
             dist = dist > 4 ? dist : 4;
 
             if (this.level instanceof Level) {
-                this.move(-this.getMaxZoomIgnoringMountedShip((Level) this.level, 4.0 * (dist / 4.0), shipMountedTo),
-                    0.0, 0.0);
+                this.move((float) -this.getMaxZoomIgnoringMountedShip((Level) this.level, 4.0 * (dist / 4.0), shipMountedTo),
+                    0.0F, 0.0F);
             } else {
-                this.move(-this.getMaxZoom(4.0 * (dist / 4.0)), 0.0, 0.0);
+                this.move(-this.getMaxZoom((float) (4.0 * (dist / 4.0))), 0.0F, 0.0F);
             }
         }
     }
 
     @Unique
     private void setRotationWithShipTransform(final float yaw, final float pitch, final ShipTransform renderTransform) {
+        // Same rotation as vanilla Camera.setRotation (26.3 looks down -Z), then rotated by the ship
         final Quaterniondc originalRotation =
-            new Quaterniond().rotateY(Math.toRadians(-yaw)).rotateX(Math.toRadians(pitch)).normalize();
+            new Quaterniond().rotateY(Math.PI - Math.toRadians(yaw)).rotateX(-Math.toRadians(pitch)).normalize();
         final Quaterniondc newRotation =
             renderTransform.getShipCoordinatesToWorldCoordinatesRotation().mul(originalRotation, new Quaterniond());
         this.xRot = pitch;
         this.yRot = yaw;
         this.rotation.set(newRotation);
-        this.forwards.set(0.0F, 0.0F, 1.0F);
+        this.forwards.set(0.0F, 0.0F, -1.0F);
         this.rotation.transform(this.forwards);
         this.up.set(0.0F, 1.0F, 0.0F);
         this.rotation.transform(this.up);
-        this.left.set(1.0F, 0.0F, 0.0F);
+        this.left.set(-1.0F, 0.0F, 0.0F);
         this.rotation.transform(this.left);
+        // The cached view matrices must be rebuilt from the new rotation
+        this.matrixPropertiesDirty |= 3;
     }
 
     /**
