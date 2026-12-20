@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.PathNavigationRegion;
-import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,13 +24,13 @@ public class WalkNodeEvaluatorMixin {
     //Several node evaluators use getBlockPathTypeRaw, including WalkNodeEvaluator's specialized getBlockPathTypeStatic.
     //Mojang should really put this in the base NodeEvaluator.
     @Shadow()
-    protected static BlockPathTypes getBlockPathTypeRaw(final BlockGetter blockGetter, final BlockPos blockPos) {
+    protected static PathType getBlockPathTypeRaw(final BlockGetter blockGetter, final BlockPos blockPos) {
         return null;
     }
 
     @Inject(method = "getBlockPathTypeRaw", at = @At("RETURN"), cancellable = true)
     private static void getBlockPathTypeForShips(final BlockGetter blockGetter, final BlockPos blockPos,
-        final CallbackInfoReturnable<BlockPathTypes> cir) {
+        final CallbackInfoReturnable<PathType> cir) {
         if (isModifyingPathType || !VSGameConfig.SERVER.getAiOnShips()) {
             return;
         }
@@ -46,11 +46,11 @@ public class WalkNodeEvaluatorMixin {
                 origY, origZ, 2,
                 (x, y, z) -> {
                     final BlockPos groundPos = BlockPos.containing(x, y, z);
-                    BlockPathTypes pathType =
+                    PathType pathType =
                         getBlockPathTypeRaw(((PathNavigationRegionAccessor) blockGetter).getLevel(), groundPos);
                     //Check block path types all around target for walkable space. Not accurate, but helps with pathfinding on ships.
                     for (final Direction dir : Direction.values()) {
-                        if (pathType == BlockPathTypes.OPEN || pathType == BlockPathTypes.BLOCKED) {
+                        if (pathType == PathType.OPEN || pathType == PathType.BLOCKED) {
                             pathType = getBlockPathTypeRaw(((PathNavigationRegionAccessor) blockGetter).getLevel(),
                                 groundPos.relative(dir));
                         } else {

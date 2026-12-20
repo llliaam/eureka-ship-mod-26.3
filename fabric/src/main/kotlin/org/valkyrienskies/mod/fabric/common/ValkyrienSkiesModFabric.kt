@@ -20,7 +20,7 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.entity.EntityRendererProvider.Context
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import net.minecraft.server.packs.PackType.SERVER_DATA
 import net.minecraft.server.packs.resources.PreparableReloadListener.PreparationBarrier
 import net.minecraft.server.packs.resources.ResourceManager
@@ -142,7 +142,7 @@ class ValkyrienSkiesModFabric : ModInitializer {
             ::ShipMountingEntity,
             MobCategory.MISC
         ).sized(.3f, .3f)
-            .build(ResourceLocation(ValkyrienSkiesMod.MOD_ID, "ship_mounting_entity").toString())
+            .build(Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "ship_mounting_entity").toString())
 
         ValkyrienSkiesMod.PHYSICS_ENTITY_TYPE = EntityType.Builder.of(
             ::VSPhysicsEntity,
@@ -150,7 +150,7 @@ class ValkyrienSkiesModFabric : ModInitializer {
         ).sized(1f, 1f)
             .updateInterval(1)
             .clientTrackingRange(10)
-            .build(ResourceLocation(ValkyrienSkiesMod.MOD_ID, "vs_physics_entity").toString())
+            .build(Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_physics_entity").toString())
 
         ValkyrienSkiesMod.TEST_HINGE_BLOCK_ENTITY_TYPE =
             FabricBlockEntityTypeBuilder.create(::TestHingeBlockEntity, ValkyrienSkiesMod.TEST_HINGE).build()
@@ -176,39 +176,39 @@ class ValkyrienSkiesModFabric : ModInitializer {
         registerBlockAndItem("test_thruster", ValkyrienSkiesMod.TEST_THRUSTER)
         registerBlockAndItem("test_antigrav", ValkyrienSkiesMod.TEST_ANTIGRAV)
         Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "connection_checker"),
+            BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "connection_checker"),
             ValkyrienSkiesMod.CONNECTION_CHECKER_ITEM
         )
         Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "area_assembler"),
+            BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "area_assembler"),
             ValkyrienSkiesMod.AREA_ASSEMBLER_ITEM
         )
         Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "ship_assembler"),
+            BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "ship_assembler"),
             ValkyrienSkiesMod.SHIP_ASSEMBLER_ITEM
         )
         Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "ship_creator"),
+            BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "ship_creator"),
             ValkyrienSkiesMod.SHIP_CREATOR_ITEM
         )
         Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "ship_creator_smaller"),
+            BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "ship_creator_smaller"),
             ValkyrienSkiesMod.SHIP_CREATOR_ITEM_SMALLER
         )
         Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "ship_remover"),
+            BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "ship_remover"),
             ValkyrienSkiesMod.SHIP_REMOVER_ITEM
         )
         Registry.register(
-            BuiltInRegistries.ITEM, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "physics_entity_creator"),
+            BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "physics_entity_creator"),
             ValkyrienSkiesMod.PHYSICS_ENTITY_CREATOR_ITEM
         )
         Registry.register(
-            BuiltInRegistries.ENTITY_TYPE, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "ship_mounting_entity"),
+            BuiltInRegistries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "ship_mounting_entity"),
             ValkyrienSkiesMod.SHIP_MOUNTING_ENTITY_TYPE
         )
         Registry.register(
-            BuiltInRegistries.ENTITY_TYPE, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "vs_physics_entity"),
+            BuiltInRegistries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_physics_entity"),
             ValkyrienSkiesMod.PHYSICS_ENTITY_TYPE
         )
         FabricDefaultAttributeRegistry.register(ValkyrienSkiesMod.PHYSICS_ENTITY_TYPE, VSPhysicsEntity.Companion.createAttributes())
@@ -216,15 +216,15 @@ class ValkyrienSkiesModFabric : ModInitializer {
 
 
         Registry.register(
-            BuiltInRegistries.BLOCK_ENTITY_TYPE, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "test_hinge_block_entity"),
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "test_hinge_block_entity"),
             ValkyrienSkiesMod.TEST_HINGE_BLOCK_ENTITY_TYPE
         )
         Registry.register(
-            BuiltInRegistries.BLOCK_ENTITY_TYPE, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "test_thruster_block_entity"),
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "test_thruster_block_entity"),
             ValkyrienSkiesMod.TEST_THRUSTER_BLOCK_ENTITY_TYPE
         )
         Registry.register(
-            BuiltInRegistries.BLOCK_ENTITY_TYPE, ResourceLocation(ValkyrienSkiesMod.MOD_ID, "test_antigrav_block_entity"),
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "test_antigrav_block_entity"),
             ValkyrienSkiesMod.TEST_ANTIGRAV_BLOCK_ENTITY_TYPE
         )
 
@@ -260,8 +260,8 @@ class ValkyrienSkiesModFabric : ModInitializer {
         val loader3 = DimensionParametersResolver
         ResourceManagerHelper.get(SERVER_DATA)
             .registerReloadListener(object : IdentifiableResourceReloadListener {
-                override fun getFabricId(): ResourceLocation {
-                    return ResourceLocation(ValkyrienSkiesMod.MOD_ID, "vs_mass")
+                override fun getFabricId(): Identifier {
+                    return Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_mass")
                 }
 
                 override fun reload(
@@ -285,8 +285,8 @@ class ValkyrienSkiesModFabric : ModInitializer {
             })
         ResourceManagerHelper.get(SERVER_DATA)
             .registerReloadListener(object : IdentifiableResourceReloadListener {
-                override fun getFabricId(): ResourceLocation {
-                    return ResourceLocation(ValkyrienSkiesMod.MOD_ID, "vs_dimension_parameters")
+                override fun getFabricId(): Identifier {
+                    return Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_dimension_parameters")
                 }
 
                 override fun reload(
@@ -357,11 +357,11 @@ class ValkyrienSkiesModFabric : ModInitializer {
 
     private fun registerBlockAndItem(registryName: String, block: Block): Item {
         Registry.register(
-            BuiltInRegistries.BLOCK, ResourceLocation(ValkyrienSkiesMod.MOD_ID, registryName),
+            BuiltInRegistries.BLOCK, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, registryName),
             block
         )
         val item = BlockItem(block, Properties())
-        Registry.register(BuiltInRegistries.ITEM, ResourceLocation(ValkyrienSkiesMod.MOD_ID, registryName), item)
+        Registry.register(BuiltInRegistries.ITEM, Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, registryName), item)
         return item
     }
 }

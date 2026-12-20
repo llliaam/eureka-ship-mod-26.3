@@ -41,7 +41,19 @@ Sources and build files are untouched. Result: pending.
 - Base is the official VS2 2.4.11, not the 2.4.12 dev commit (default, awaiting confirmation).
 - Mod-compat mixins are left out until the list of server mods is known (default, awaiting confirmation).
 
+## Build changes
+
+- Forge module, Architectury, the publishing scripts and all mod-integration dependencies are gone from the build.
+- Mod integrations stay in the tree but are skipped by `isModCompat` in `build.gradle` and removed from the mixin configs.
+  `mod_compat/vanilla_renderer` and `mod_compat/optifine_vanilla` are core rendering code and are kept.
+- Access widener: `Bee$...` moved to `animal/bee`. Entries still to be redone with the renderer port:
+  `LevelRenderer$RenderChunkInfo`, `LevelRenderer$RenderChunkStorage`, `ChunkCompileTask`, `ChunkTaskResult`.
+  `RebuildTask` is provisionally mapped to `SectionRenderDispatcher$RenderSection$CompileTask`.
+
 ## Remaining errors
+
+`:common:compileKotlin`: 414 errors after the toolchain switch, 302 after renaming moved classes.
+Java sources and mixins have not been compiled yet (Kotlin runs first), so this is not the full count.
 
 Static check of 2.4.11 against the 26.3 sources (by class/member name only, signatures not checked yet).
 

@@ -4,7 +4,7 @@ import io.netty.buffer.ByteBuf
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import net.minecraft.server.level.ServerPlayer
 import org.valkyrienskies.core.internal.hooks.VsiCoreHooksIn
 import org.valkyrienskies.core.internal.world.VsiPlayer
@@ -18,7 +18,7 @@ import org.valkyrienskies.mod.common.util.MinecraftPlayer
 class VSFabricNetworking(
     private val isClient: Boolean
 ) {
-    private val VS_PACKET_ID = ResourceLocation(ValkyrienSkiesMod.MOD_ID, "vs_packet")
+    private val VS_PACKET_ID = Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_packet")
 
     private fun registerClientNetworking(hooks: VsiCoreHooksIn) {
         ClientPlayNetworking.registerGlobalReceiver(VS_PACKET_ID) { _, _, buf, _ ->

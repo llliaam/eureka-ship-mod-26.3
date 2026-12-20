@@ -9,8 +9,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import kotlin.Unit;
-import net.minecraft.BlockUtil;
-import net.minecraft.BlockUtil.FoundRectangle;
+import net.minecraft.util.BlockUtil;
+import net.minecraft.util.BlockUtil.FoundRectangle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
@@ -128,7 +128,7 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
         method = "createLevels",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/server/level/ServerLevel;getDataStorage()Lnet/minecraft/world/level/storage/DimensionDataStorage;"
+            target = "Lnet/minecraft/server/level/ServerLevel;getDataStorage()Lnet/minecraft/world/level/storage/SavedDataStorage;"
         )
     )
     private void postCreateLevels(final CallbackInfo ci) {
