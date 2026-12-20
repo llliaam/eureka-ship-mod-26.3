@@ -18,6 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.players.PlayerList;
+import net.minecraft.util.profiling.Profiler;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -29,8 +30,8 @@ import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.portal.PortalInfo;
 import net.minecraft.world.level.portal.PortalShape;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -67,8 +68,6 @@ import org.valkyrienskies.mod.common.util.VSLevelChunk;
 import org.valkyrienskies.mod.common.util.VSServerLevel;
 import org.valkyrienskies.mod.common.util.VectorConversionsMCKt;
 import org.valkyrienskies.mod.common.world.ChunkManagement;
-import org.valkyrienskies.mod.compat.LoadedMods;
-import org.valkyrienskies.mod.compat.Weather2Compat;
 import org.valkyrienskies.mod.util.KrunchSupport;
 import org.valkyrienskies.mod.util.McMathUtilKt;
 
@@ -88,6 +87,9 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
 
     @Unique
     private VsiPipeline vsPipeline;
+
+    @Unique
+    private boolean pausedWhenEmpty = false;
 
     @Unique
     private Set<String> loadedLevels = new HashSet<>();
@@ -128,7 +130,8 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
         method = "createLevels",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/server/level/ServerLevel;getDataStorage()Lnet/minecraft/world/level/storage/SavedDataStorage;"
+            target = "Lnet/minecraft/world/level/storage/SavedDataStorage;computeIfAbsent(Lnet/minecraft/world/level/saveddata/SavedDataType;)Lnet/minecraft/world/level/saveddata/SavedData;",
+            ordinal = 0
         )
     )
     private void postCreateLevels(final CallbackInfo ci) {
@@ -141,8 +144,7 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
         }
 
         // Load ship data from the world storage
-        final ShipSavedData shipSavedData = overworld().getDataStorage()
-            .computeIfAbsent(ShipSavedData::load, ShipSavedData.Companion::createEmpty, ShipSavedData.SAVED_DATA_ID);
+        final ShipSavedData shipSavedData = overworld().getDataStorage().computeIfAbsent(ShipSavedData.TYPE);
 
         // If there was an error deserializing, re-throw it here so that the game actually crashes.
         // We would prefer to crash the game here than allow the player keep playing with everything corrupted.
@@ -184,11 +186,19 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
         }
     }
 
+    /**
+     * This runs after the check that skips ticks while the server is empty.
+     */
     @Inject(
         method = "tickServer",
-        at = @At("HEAD")
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/ServerTickRateManager;tick()V")
     )
     private void preTick(final CallbackInfo ci) {
+        if (pausedWhenEmpty) {
+            pausedWhenEmpty = false;
+            vsPipeline.setArePhysicsRunning(true);
+        }
+
         final Set<VsiPlayer> vsPlayers = playerList.getPlayers().stream()
             .map(VSGameUtilsKt::getPlayerWrapper).collect(Collectors.toSet());
 
@@ -223,13 +233,27 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
     }
 
     /**
+     * The game doesn't tick while the server is empty, so the physics must not run either.
+     */
+    @Inject(
+        method = "tickServer",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;tickConnection()V")
+    )
+    private void onPausedWhenEmpty(final CallbackInfo ci) {
+        if (!pausedWhenEmpty && vsPipeline != null) {
+            pausedWhenEmpty = true;
+            vsPipeline.setArePhysicsRunning(false);
+        }
+    }
+
+    /**
      * Tick the [shipWorld], then send voxel terrain updates for each level
      */
     @Inject(
         method = "tickChildren",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/server/network/ServerConnectionListener;tick()V",
+            target = "Lnet/minecraft/server/MinecraftServer;tickConnection()V",
             shift = Shift.AFTER
         )
     )
@@ -240,9 +264,6 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
     @Shadow
     public abstract ServerLevel getLevel(ResourceKey<Level> resourceKey);
 
-    @Shadow
-    public abstract boolean isNetherEnabled();
-
     @Inject(
         method = "tickServer",
         at = @At("TAIL")
@@ -252,8 +273,6 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
         // Only drag entities after we have updated the ship positions
         for (final ServerLevel level : getAllLevels()) {
             EntityDragger.INSTANCE.dragEntitiesWithShips(level.getAllEntities(), false);
-            if (LoadedMods.getWeather2())
-                Weather2Compat.INSTANCE.tick(level);
         }
 
         //TODO must reimplement
@@ -290,10 +309,10 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
                                     // Move the ship between dimensions
                                     final ServerLevel destLevel = getLevel(level.dimension() == Level.NETHER ? Level.OVERWORLD : Level.NETHER);
                                     // TODO: Do we want portal time?
-                                    if (destLevel != null && isNetherEnabled()) { // && this.portalTime++ >= i) {
-                                        level.getProfiler().push("portal");
+                                    if (destLevel != null && level.isAllowedToEnterPortal(destLevel)) { // && this.portalTime++ >= i) {
+                                        Profiler.get().push("portal");
                                         shipChangeDimension(level, destLevel, mutableBlockPos, shipObject);
-                                        level.getProfiler().pop();
+                                        Profiler.get().pop();
                                     }
                                 }
                                 ((VsiLoadedServerShip) shipObject).handleInsidePortal();
@@ -314,14 +333,14 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
 
     @Unique
     private void shipChangeDimension(@NotNull final ServerLevel srcLevel, @NotNull final ServerLevel destLevel, @Nullable final BlockPos portalEntrancePos, @NotNull final LoadedServerShip shipObject) {
-        final PortalInfo
+        final TeleportTransition
             portalInfo = findDimensionEntryPoint(srcLevel, destLevel, portalEntrancePos, shipObject.getTransform().getPositionInWorld());
         if (portalInfo == null) {
             // Getting portal info failed? Don't teleport.
             return;
         }
         final ShipTeleportData shipTeleportData = ValkyrienSkiesMod.getVsCore().newShipTeleportData(
-            VectorConversionsMCKt.toJOML(portalInfo.pos),
+            VectorConversionsMCKt.toJOML(portalInfo.position()),
             shipObject.getTransform().getShipToWorldRotation(),
             new Vector3d(),
             new Vector3d(),
@@ -334,14 +353,14 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
 
     @Unique
     @Nullable
-    private PortalInfo findDimensionEntryPoint(@NotNull final ServerLevel srcLevel, @NotNull final ServerLevel destLevel, @Nullable final BlockPos portalEntrancePos, @NotNull final Vector3dc shipPos) {
+    private TeleportTransition findDimensionEntryPoint(@NotNull final ServerLevel srcLevel, @NotNull final ServerLevel destLevel, @Nullable final BlockPos portalEntrancePos, @NotNull final Vector3dc shipPos) {
         final boolean bl = srcLevel.dimension() == Level.END && destLevel.dimension() == Level.OVERWORLD;
         final boolean bl2 = destLevel.dimension() == Level.END;
         final Vec3 deltaMovement = Vec3.ZERO;
-        final EntityDimensions entityDimensions = new EntityDimensions(1.0f, 1.0f, true);
+        final EntityDimensions entityDimensions = EntityDimensions.fixed(1.0f, 1.0f);
         if (bl || bl2) {
-            final BlockPos blockPos = bl2 ? ServerLevel.END_SPAWN_POINT : destLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, destLevel.getSharedSpawnPos());
-            return new PortalInfo(new Vec3((double)blockPos.getX() + 0.5, blockPos.getY(), (double)blockPos.getZ() + 0.5), deltaMovement, 0f, 0f);
+            final BlockPos blockPos = bl2 ? ServerLevel.END_SPAWN_POINT : destLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, destLevel.getRespawnData().pos());
+            return new TeleportTransition(destLevel, new Vec3((double)blockPos.getX() + 0.5, blockPos.getY(), (double)blockPos.getZ() + 0.5), deltaMovement, 0f, 0f, TeleportTransition.DO_NOTHING);
         }
         final boolean bl3 = destLevel.dimension() == Level.NETHER;
         if (srcLevel.dimension() != Level.NETHER && !bl3) {
@@ -375,7 +394,7 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
     }
 
     @Unique
-    private static PortalInfo valkyrienskies$createPortalInfo(ServerLevel serverLevel, BlockUtil.FoundRectangle foundRectangle,
+    private static TeleportTransition valkyrienskies$createPortalInfo(ServerLevel serverLevel, BlockUtil.FoundRectangle foundRectangle,
         Direction.Axis axis, Vec3 vec3, EntityDimensions entityDimensions, Vec3 vec32, float f, float g) {
         BlockPos blockPos = foundRectangle.minCorner;
         BlockState blockState = serverLevel.getBlockState(blockPos);
@@ -385,23 +404,23 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
         double e = (double)foundRectangle.axis2Size;
         int i = axis == axis2 ? 0 : 90;
         Vec3 vec33 = axis == axis2 ? vec32 : new Vec3(vec32.z, vec32.y, -vec32.x);
-        double h = (double)entityDimensions.width / (double)2.0F + (d - (double)entityDimensions.width) * vec3.x();
-        double j = (e - (double)entityDimensions.height) * vec3.y();
+        double h = (double)entityDimensions.width() / (double)2.0F + (d - (double)entityDimensions.width()) * vec3.x();
+        double j = (e - (double)entityDimensions.height()) * vec3.y();
         double k = (double)0.5F + vec3.z();
         boolean bl = axis2 == Axis.X;
         Vec3 vec34 = new Vec3((double)blockPos.getX() + (bl ? h : k), (double)blockPos.getY() + j, (double)blockPos.getZ() + (bl ? k : h));
         Vec3 vec35 = valkyrienskies$findCollisionFreePosition(vec34, serverLevel, entityDimensions);
-        return new PortalInfo(vec35, vec33, f + (float)i, g);
+        return new TeleportTransition(serverLevel, vec35, vec33, f + (float)i, g, TeleportTransition.DO_NOTHING);
     }
 
     @Unique
     private static Vec3 valkyrienskies$findCollisionFreePosition(Vec3 vec3, ServerLevel serverLevel, EntityDimensions entityDimensions) {
-        if (!(entityDimensions.width > 4.0F) && !(entityDimensions.height > 4.0F)) {
-            double d = (double)entityDimensions.height / (double)2.0F;
+        if (!(entityDimensions.width() > 4.0F) && !(entityDimensions.height() > 4.0F)) {
+            double d = (double)entityDimensions.height() / (double)2.0F;
             Vec3 vec32 = vec3.add((double)0.0F, d, (double)0.0F);
             VoxelShape voxelShape = Shapes.create(
-                AABB.ofSize(vec32, (double)entityDimensions.width, (double)0.0F, (double)entityDimensions.width).expandTowards((double)0.0F, (double)1.0F, (double)0.0F).inflate(1.0E-6));
-            Optional<Vec3> optional = serverLevel.findFreePosition(null, voxelShape, vec32, (double)entityDimensions.width, (double)entityDimensions.height, (double)entityDimensions.width);
+                AABB.ofSize(vec32, (double)entityDimensions.width(), (double)0.0F, (double)entityDimensions.width()).expandTowards((double)0.0F, (double)1.0F, (double)0.0F).inflate(1.0E-6));
+            Optional<Vec3> optional = serverLevel.findFreePosition(null, voxelShape, vec32, (double)entityDimensions.width(), (double)entityDimensions.height(), (double)entityDimensions.width());
             Optional<Vec3> optional2 = optional.map((vec3x) -> vec3x.subtract((double)0.0F, d, (double)0.0F));
             return (Vec3)optional2.orElse(vec3);
         } else {
@@ -416,7 +435,11 @@ public abstract class MixinMinecraftServer implements IShipObjectWorldServerProv
 
     @Unique
     private Optional<FoundRectangle> getExitPortal(final ServerLevel serverLevel, final BlockPos blockPos, final boolean bl, final WorldBorder worldBorder) {
-        return serverLevel.getPortalForcer().findPortalAround(blockPos, bl, worldBorder);
+        return serverLevel.getPortalForcer().findClosestPortalPosition(blockPos, bl, worldBorder).map(pos -> {
+            final BlockState portalState = serverLevel.getBlockState(pos);
+            return BlockUtil.getLargestRectangleAround(pos, portalState.getValue(BlockStateProperties.HORIZONTAL_AXIS),
+                21, Direction.Axis.Y, 21, checkPos -> serverLevel.getBlockState(checkPos) == portalState);
+        });
     }
 
     @Inject(

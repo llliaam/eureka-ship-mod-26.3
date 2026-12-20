@@ -14,6 +14,7 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.util.EntityDraggingInformation;
 import org.valkyrienskies.mod.common.util.EntityLerper;
 import org.valkyrienskies.mod.common.util.IEntityDraggingInformationProvider;
+import org.valkyrienskies.mod.util.EntityCompatKt;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity extends Entity {
@@ -33,7 +34,7 @@ public abstract class MixinLivingEntity extends Entity {
     private void preAiStep(CallbackInfo ci) {
         // fake lerp movement gaming
         if (this.level() != null && this.level().isClientSide() && !firstTick) {
-            if (this.isControlledByLocalInstance() || (((Entity) this instanceof Player player) && player.isLocalPlayer())) return;
+            if (EntityCompatKt.isControlledByLocalInstance(this) || (((Entity) this instanceof Player player) && player.isLocalPlayer())) return;
             EntityDraggingInformation dragInfo = ((IEntityDraggingInformationProvider) this).getDraggingInformation();
             if (dragInfo != null && dragInfo.getLastShipStoodOn() != null) {
                 final Ship ship = VSGameUtilsKt.getShipObjectWorld(level()).getAllShips().getById(dragInfo.getLastShipStoodOn());

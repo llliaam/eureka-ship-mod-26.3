@@ -1,6 +1,5 @@
 package org.valkyrienskies.mod.mixin.feature.spawn_player_on_ship;
 
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.slf4j.Logger;
@@ -30,10 +29,10 @@ public abstract class MixinServerGamePacketListenerImpl {
             value = "INVOKE",
             target = "Lnet/minecraft/server/level/ServerPlayer;getBoundingBox()Lnet/minecraft/world/phys/AABB;"
         ),
-        method = "handleMovePlayer",
+        method = "handlePlayerPositionChange",
         cancellable = true
     )
-    private void injectHandleMovePlayer(final ServerboundMovePlayerPacket packet, final CallbackInfo ci) {
+    private void injectHandleMovePlayer(final CallbackInfo ci) {
         if (EntityShipCollisionUtils.isCollidingWithUnloadedShips(this.player)) {
             ci.cancel();
             LOGGER.warn("{} moved while colliding with unloaded ships!", this.player.getName().getString());

@@ -1,16 +1,19 @@
 package org.valkyrienskies.mod.mixin.feature.structure_template;
 
 import com.google.common.collect.Lists;
+import com.mojang.logging.LogUtils;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.storage.TagValueOutput;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Final;
@@ -69,7 +72,7 @@ public abstract class StructureTemplateMixin implements StructureTemplateFillFro
             if (customTag != null) {
                 blockInfo = new StructureTemplate.StructureBlockInfo(relativePos, blockState, customTag);
             } else if (blockEntity != null) {
-                blockInfo = new StructureTemplate.StructureBlockInfo(relativePos, blockState, blockEntity.saveWithId(level.registryAccess()));
+                blockInfo = new StructureTemplate.StructureBlockInfo(relativePos, blockState, vs$saveWithId(blockEntity, level));
             } else {
                 blockInfo = new StructureTemplate.StructureBlockInfo(relativePos, blockState, null);
             }
@@ -87,5 +90,15 @@ public abstract class StructureTemplateMixin implements StructureTemplateFillFro
         this.entityInfoList.clear();
         this.palettes.clear();
         this.palettes.add(PaletteInvoker.invokeInit(finalBlockList));
+    }
+
+    @Unique
+    private static CompoundTag vs$saveWithId(final BlockEntity blockEntity, final Level level) {
+        try (ProblemReporter.ScopedCollector reporter =
+            new ProblemReporter.ScopedCollector(blockEntity.problemPath(), LogUtils.getLogger())) {
+            final TagValueOutput output = TagValueOutput.createWithContext(reporter, level.registryAccess());
+            blockEntity.saveWithId(output);
+            return output.buildResult();
+        }
     }
 }

@@ -3,11 +3,13 @@ package org.valkyrienskies.mod.mixin.feature.entity_movement_packets;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.List;
-import java.util.function.Consumer;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveMinecartPacket;
 import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,6 +18,7 @@ import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.impl.networking.simple.SimplePacket;
@@ -45,13 +48,30 @@ public class MixinServerEntity {
      * @reason Intercept entity motion packets to send our own data, then cancel the original packet.
      */
     @WrapOperation(
-        method = "sendChanges",
+        method = {"sendChanges", "handleMinecartPosRot"},
         at = @At(
             value = "INVOKE",
-            target = "Ljava/util/function/Consumer;accept(Ljava/lang/Object;)V")
+            target = "Lnet/minecraft/server/level/ServerEntity$Synchronizer;sendToTrackingPlayers(Lnet/minecraft/network/protocol/Packet;)V")
     )
-    private void wrapBroadcastAccept(Consumer instance, Object t, Operation<Void> original) {
-        if (t instanceof ClientboundSetEntityMotionPacket || t instanceof ClientboundTeleportEntityPacket || t instanceof ClientboundMoveEntityPacket || t instanceof ClientboundRotateHeadPacket) {
+    private void wrapBroadcastAccept(final ServerEntity.Synchronizer instance, final Packet<?> packet,
+        final Operation<Void> original) {
+        if (packet instanceof final ClientboundBundlePacket bundle && vs$isDraggedByShip()) {
+            // Projectiles bundle their motion with their acceleration
+            bundle.subPackets().forEach(t -> vs$broadcast(instance, t, original));
+        } else {
+            vs$broadcast(instance, packet, original);
+        }
+    }
+
+    @Unique
+    private boolean vs$isDraggedByShip() {
+        final EntityDraggingInformation dragInfo = ((IEntityDraggingInformationProvider) entity).getDraggingInformation();
+        return EntityDragger.isDraggable(entity) && dragInfo != null && dragInfo.isEntityBeingDraggedByAShip();
+    }
+
+    @Unique
+    private void vs$broadcast(final ServerEntity.Synchronizer instance, final Packet<?> t, final Operation<Void> original) {
+        if (t instanceof ClientboundSetEntityMotionPacket || t instanceof ClientboundEntityPositionSyncPacket || t instanceof ClientboundMoveEntityPacket || t instanceof ClientboundMoveMinecartPacket || t instanceof ClientboundRotateHeadPacket) {
             if (EntityDragger.isDraggable(entity)) {
                 IEntityDraggingInformationProvider draggedEntity = (IEntityDraggingInformationProvider) entity;
                 EntityDraggingInformation dragInfo = draggedEntity.getDraggingInformation();

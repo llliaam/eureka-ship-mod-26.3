@@ -2,22 +2,28 @@ package org.valkyrienskies.mod.mixin.entity;
 
 import static org.valkyrienskies.mod.common.util.VectorConversionsMCKt.toJOML;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import java.util.Set;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import java.util.List;
 import net.minecraft.CrashReport;
 import net.minecraft.CrashReportCategory;
 import net.minecraft.ReportedException;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -25,7 +31,6 @@ import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.primitives.AABBd;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -116,16 +121,28 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
         }
     }
 
-    @WrapMethod(
-        method = "updateFluidOnEyes"
+    /**
+     * Fluid states themselves are filtered in {@link MixinEntityFluidInteraction}.
+     */
+    @WrapOperation(
+        method = "baseTick",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isEyeInFluid(Lnet/minecraft/tags/TagKey;)Z")
     )
-    private void onFluidOnEyes(Operation<Void> original) {
+    private boolean onFluidOnEyes(final Entity instance, final TagKey<Fluid> fluid, final Operation<Boolean> original) {
         if (vs$isInSealedArea() && ValkyrienSkies.isConnectivityEnabled(level.isClientSide())) {
-            this.wasEyeInWater = false;
-            this.fluidOnEyes.clear();
-            return;
+            return false;
         }
-        original.call();
+        return original.call(instance, fluid);
+    }
+
+    /**
+     * Water blocks run their contact effects (extinguishing) through this check, it must not see the water around a
+     * sealed area.
+     */
+    @ModifyReturnValue(method = "collidedWithFluid", at = @At("RETURN"))
+    private boolean ignoreWaterWhenSealed(final boolean original, @Local(argsOnly = true) final FluidState fluidState) {
+        return original && !(vs$isInSealedArea && fluidState.is(FluidTags.WATER)
+            && ValkyrienSkies.isConnectivityEnabled(level.isClientSide()));
     }
 
     @WrapMethod(method = "updateSwimming")
@@ -139,38 +156,23 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
     }
 
     @Inject(
-        method = "updateInWaterStateAndDoWaterCurrentPushing",
-        at = @At("HEAD"),
-        cancellable = true
-    )
-    private void onUpdateInWaterStateAndDoWaterCurrentPushing(CallbackInfo ci) {
-        if (vs$isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide())) {
-            this.wasTouchingWater = false;
-            ci.cancel();
-        }
-    }
-
-    @WrapMethod(method = "isInBubbleColumn")
-    private boolean onIsInBubbleColumn(Operation<Boolean> original) {
-        if (vs$isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide())) return false;
-        return original.call();
-    }
-
-    @Inject(
         at = @At("TAIL"),
-        method = "checkInsideBlocks"
+        method = "checkInsideBlocks(Ljava/util/List;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;)V"
     )
-    private void afterCheckInside(final CallbackInfo ci) {
+    private void afterCheckInside(final List<?> movements,
+        final InsideBlockEffectApplier.StepBasedCollector effectCollector, final CallbackInfo ci) {
+        if (!isAffectedByBlocks()) return;
         final AABBd boundingBox = toJOML(getBoundingBox());
         final AABBd temp = new AABBd();
         for (final Ship ship : VSGameUtilsKt.getShipsIntersecting(level, boundingBox)) {
             final AABBd inShipBB = boundingBox.transform(ship.getShipTransform().getWorldToShipMatrix(), temp);
-            originalCheckInside(inShipBB);
+            originalCheckInside(inShipBB, effectCollector);
         }
     }
 
     @Unique
-    private void originalCheckInside(final AABBd aABB) {
+    private void originalCheckInside(final AABBd aABB,
+        final InsideBlockEffectApplier.StepBasedCollector effectCollector) {
         final Entity self = Entity.class.cast(this);
         final BlockPos blockPos = BlockPos.containing(aABB.minX + 0.001, aABB.minY + 0.001, aABB.minZ + 0.001);
         final BlockPos blockPos2 = BlockPos.containing(aABB.maxX - 0.001, aABB.maxY - 0.001, aABB.maxZ - 0.001);
@@ -182,9 +184,19 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
                         mutableBlockPos.set(i, j, k);
                         final BlockState blockState = this.level.getBlockState(mutableBlockPos);
 
+                        if (blockState.isAir()) continue;
+
                         try {
-                            blockState.entityInside(this.level, mutableBlockPos, self);
+                            final BlockPos insidePos = mutableBlockPos.immutable();
+                            blockState.entityInside(this.level, insidePos, self, effectCollector, true);
                             this.onInsideBlock(blockState);
+
+                            // Lava burns entities through this hook now, instead of a check in Entity.baseTick
+                            final FluidState fluidState = blockState.getFluidState();
+                            final AABB fluidBox = fluidState.getAABB(this.level, insidePos);
+                            if (fluidBox != null && fluidBox.intersects(aABB.minX, aABB.minY, aABB.minZ, aABB.maxX, aABB.maxY, aABB.maxZ)) {
+                                fluidState.entityInside(this.level, insidePos, self, effectCollector);
+                            }
                         } catch (final Throwable var12) {
                             final CrashReport crashReport =
                                 CrashReport.forThrowable(var12, "Colliding entity with block");
@@ -363,9 +375,6 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
     public abstract AABB getBoundingBox();
 
     @Shadow
-    protected abstract void positionRider(Entity passenger, Entity.MoveFunction callback);
-
-    @Shadow
     protected abstract void onInsideBlock(BlockState state);
 
     @Shadow
@@ -389,23 +398,16 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
     public abstract boolean shouldRenderAtSqrDistance(double d);
 
     @Shadow
-    public boolean hasImpulse;
+    public abstract void push(double d, double e, double f);
 
     @Shadow
-    public abstract void push(double d, double e, double f);
+    protected abstract boolean isAffectedByBlocks();
 
     @Shadow
     public abstract boolean isRemoved();
 
     @Shadow
     protected boolean wasTouchingWater;
-
-    @Shadow
-    protected boolean wasEyeInWater;
-
-    @Shadow
-    @Final
-    private Set<TagKey<Fluid>> fluidOnEyes;
 
     @Shadow
     public abstract void setSwimming(boolean bl);

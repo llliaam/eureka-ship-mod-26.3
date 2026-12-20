@@ -4,12 +4,9 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -18,7 +15,8 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.ProtoChunk;
-import net.minecraft.world.level.chunk.storage.ChunkSerializer;
+import net.minecraft.world.level.chunk.storage.RegionStorageInfo;
+import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.Heightmap.Types;
 import net.minecraft.world.level.material.Fluid;
@@ -60,7 +58,7 @@ public abstract class MixinLevelChunk extends ChunkAccess implements VSLevelChun
     }
 
     @Inject(method = "setBlockState", at = @At("TAIL"))
-    public void postSetBlockState(final BlockPos pos, final BlockState state, final boolean moved,
+    public void postSetBlockState(final BlockPos pos, final BlockState state, final int flags,
         final CallbackInfoReturnable<BlockState> cir) {
         final BlockState prevState = cir.getReturnValue();
         // This function is getting invoked by non-game threads for some reason. So use executeOrSchedule() to schedule
@@ -86,16 +84,14 @@ public abstract class MixinLevelChunk extends ChunkAccess implements VSLevelChun
         // Set terrain to empty
         heightmaps.clear();
         Arrays.fill(sections, null);
-        final Registry<Biome> registry = level.registryAccess().registryOrThrow(Registries.BIOME);
         for (int i = 0; i < sections.length; ++i) {
             if (sections[i] != null) continue;
-            //new LevelChunkSection(registry);
-            sections[i] = new LevelChunkSection(registry);
+            sections[i] = new LevelChunkSection(level.palettedContainerFactory());
         }
         this.setLightCorrect(false);
 
         registerTickContainerInLevel((ServerLevel) level);
-        this.unsaved = true;
+        this.markUnsaved();
     }
 
     @Override
@@ -109,10 +105,14 @@ public abstract class MixinLevelChunk extends ChunkAccess implements VSLevelChun
 
         // Copy heightmap and sections and block entities from srcChunk
         final LevelChunk srcChunk = (LevelChunk) srcChunkVS;
-        final CompoundTag compoundTag = ChunkSerializer.write((ServerLevel) srcChunk.getLevel(), srcChunk);
+        final CompoundTag compoundTag = SerializableChunkData.copyOf((ServerLevel) srcChunk.getLevel(), srcChunk).write();
         // Set status to be ProtoChunk to fix block entities not saving
-        compoundTag.putString("Status", ChunkStatus.ChunkType.PROTOCHUNK.name());
-        final ProtoChunk protoChunk = ChunkSerializer.read((ServerLevel) level, ((ServerLevel) level).getPoiManager(), chunkPos, compoundTag);
+        compoundTag.store("Status", ChunkStatus.CODEC, ChunkStatus.EMPTY);
+        final ServerLevel serverLevel = (ServerLevel) level;
+        final ProtoChunk protoChunk = SerializableChunkData.parse(level, level.palettedContainerFactory(), compoundTag)
+            .read(serverLevel, serverLevel.getPoiManager(),
+                new RegionStorageInfo(serverLevel.getServer().getWorldData().getLevelName(), level.dimension(), "chunk"),
+                chunkPos);
 
         this.blockTicks = protoChunk.unpackBlockTicks();
         this.fluidTicks = protoChunk.unpackFluidTicks();
@@ -124,10 +124,9 @@ public abstract class MixinLevelChunk extends ChunkAccess implements VSLevelChun
         for (int i = 0; i < sections.length; i++) {
             sections[i] = protoChunk.getSection(i);
         }
-        final Registry<Biome> registry = level.registryAccess().registryOrThrow(Registries.BIOME);
         for (int i = 0; i < sections.length; ++i) {
             if (sections[i] != null) continue;
-            sections[i] = new LevelChunkSection(registry);
+            sections[i] = new LevelChunkSection(level.palettedContainerFactory());
         }
 
         // this.inhabitedTime = l;
@@ -150,6 +149,6 @@ public abstract class MixinLevelChunk extends ChunkAccess implements VSLevelChun
 
         registerTickContainerInLevel((ServerLevel) level);
 
-        this.unsaved = true;
+        this.markUnsaved();
     }
 }

@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.profiling.Profiler;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
@@ -25,7 +26,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 import org.valkyrienskies.core.api.ships.Ship;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.util.EntityDraggingInformation;
@@ -38,7 +38,10 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
     // region collision
 
     @Shadow
-    public boolean hasImpulse;
+    public boolean needsSync;
+
+    @Shadow
+    public boolean horizontalCollision;
     @Shadow
     protected boolean firstTick;
     @Shadow
@@ -49,9 +52,6 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
 
     @Shadow
     public abstract boolean is(Entity arg);
-
-    @Shadow
-    public abstract boolean isControlledByLocalInstance();
 
     @Shadow
     public abstract EntityType<?> getType();
@@ -123,11 +123,14 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
      */
     @Inject(method = "move", at = @At(
         value = "INVOKE",
-        target = "Lnet/minecraft/world/entity/Entity;setDeltaMovement(DDD)V"),
-        locals = LocalCapture.CAPTURE_FAILHARD, cancellable = true
+        target = "Lnet/minecraft/world/entity/Entity;restituteMovementAfterCollisions(Lnet/minecraft/world/level/block/state/BlockState;ZZLnet/minecraft/world/phys/Vec3;)V"),
+        cancellable = true
     )
     private void redirectSetVelocity(final MoverType moverType, final Vec3 movement, final CallbackInfo callbackInfo,
-        final Vec3 movementAdjustedForCollisions) {
+        @Local(ordinal = 1) final Vec3 movementAdjustedForCollisions) {
+
+        // Vanilla used to only change the horizontal velocity here, vertical collisions keep the vanilla behavior
+        if (!horizontalCollision) return;
 
         // Compute the collision response horizontal
         final Vector3dc collisionResponseHorizontal =
@@ -151,8 +154,9 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
                     - collisionResponseHorizontalNormal.z() * parallelHorizontalVelocityComponent
             );
         }
-        // The rest of the move function (including tryCheckInsideBlocks) is skipped, so calling it here
-        tryCheckInsideBlocks();
+        // The rest of the move function is skipped, so close its profiler section here.
+        // (Blocks are checked separately by Entity.applyEffectsFromBlocks)
+        Profiler.get().pop();
         // Cancel the original invocation of Entity.setVelocity(DDD)V to remove vanilla behavior
         callbackInfo.cancel();
     }
@@ -239,7 +243,7 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
     )
     private void markImpulsedFirstTick(CallbackInfo ci) {
         if (firstTick && getDraggingInformation().isEntityBeingDraggedByAShip() && !level.isClientSide()) {
-            hasImpulse = true;
+            needsSync = true;
         }
     }
 
@@ -294,9 +298,6 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
 
     @Shadow
     public abstract void setDeltaMovement(double x, double y, double z);
-
-    @Shadow
-    protected abstract void tryCheckInsideBlocks();
 
     @Shadow
     protected abstract Vec3 collide(Vec3 vec3d);

@@ -1,26 +1,23 @@
 package org.valkyrienskies.mod.mixin.server.network;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import java.util.Collections;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -37,29 +34,10 @@ public abstract class MixinServerGamePacketListenerImpl {
     @Shadow
     public ServerPlayer player;
 
-    @Shadow
-    public abstract void send(Packet<?> arg);
-
-    @Shadow
-    private int awaitingTeleport;
-
-    @Shadow
-    private int tickCount;
-
-    @Shadow
-    private Vec3 awaitingPositionFromClient;
-
-    @Shadow
-    private int awaitingTeleportTime;
-
-    @Shadow
-    @Final
-    private MinecraftServer server;
-
     @ModifyExpressionValue(
         at = @At(value = "FIELD",
             target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;aboveGroundTickCount:I", ordinal = 0),
-        method = "tick"
+        method = "tickPlayer"
     )
     private int noFlyKick(final int original) {
         if (VSGameConfig.SERVER.getEnableMovementChecks()) {
@@ -95,7 +73,7 @@ public abstract class MixinServerGamePacketListenerImpl {
      */
 
     @WrapOperation(
-        method = "handleMovePlayer",
+        method = "shouldCheckPlayerMovement",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;isSingleplayerOwner()Z"
@@ -121,14 +99,14 @@ public abstract class MixinServerGamePacketListenerImpl {
     }
 
     @WrapOperation(
-        method = "handleMovePlayer",
+        method = "handlePlayerPositionChange",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;isCreative()Z"
+            target = "Lnet/minecraft/server/level/ServerPlayer;isCreative()Z"
         ),
         require = 0
     )
-    private boolean shouldSkipMoveCheck(final ServerPlayerGameMode instance,
+    private boolean shouldSkipMoveCheck(final ServerPlayer instance,
         final Operation<Boolean> isSinglePlayerOwner) {
         return !VSGameConfig.SERVER.getEnableMovementChecks();
     }
@@ -136,49 +114,53 @@ public abstract class MixinServerGamePacketListenerImpl {
     // Fixes:
     // https://github.com/ValkyrienSkies/Valkyrien-Skies-2/issues/87
     // Bed Bug
-    @Inject(
-        method = "teleport(DDDFFLjava/util/Set;)V",
-        at = @At(value = "HEAD"),
-        cancellable = true
-    )
-    private void transformTeleport(final double x, final double y, final double z, final float yaw, final float pitch,
-        final Set<Relative> relativeSet, final CallbackInfo ci) {
+    @WrapMethod(method = "teleport(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;)V")
+    private void transformTeleport(final PositionMoveRotation destination, final Set<Relative> relatives,
+        final Operation<Void> original) {
 
-        if (!VSGameConfig.SERVER.getTransformTeleports()) {
-            return;
-        }
+        if (VSGameConfig.SERVER.getTransformTeleports()) {
+            final PositionMoveRotation absolute = PositionMoveRotation.calculateAbsolute(
+                PositionMoveRotation.of(this.player), destination, relatives);
+            final ServerShip ship = VSGameUtilsKt.getShipManagingPos(player.level(), BlockPos.containing(absolute.position()));
 
-        final BlockPos blockPos = BlockPos.containing(x, y, z);
-        final ServerShip ship = VSGameUtilsKt.getShipManagingPos((ServerLevel) player.level(), blockPos);
-
-        // TODO add flag to disable this https://github.com/ValkyrienSkies/Valkyrien-Skies-2/issues/30
-        if (ship != null) {
-            final Vector3d pos = new Vector3d(x, y, z);
-            ship.getShipToWorld().transformPosition(pos);
-
-            this.awaitingPositionFromClient = VectorConversionsMCKt.toMinecraft(pos);
-            if (++this.awaitingTeleport == Integer.MAX_VALUE) {
-                this.awaitingTeleport = 0;
+            // TODO add flag to disable this https://github.com/ValkyrienSkies/Valkyrien-Skies-2/issues/30
+            if (ship != null) {
+                final Vector3d pos = ship.getShipToWorld()
+                    .transformPosition(VectorConversionsMCKt.toJOML(absolute.position()));
+                original.call(new PositionMoveRotation(VectorConversionsMCKt.toMinecraft(pos), absolute.deltaMovement(),
+                    absolute.yRot(), absolute.xRot()), Collections.<Relative>emptySet());
+                return;
             }
-            this.awaitingTeleportTime = this.tickCount;
-            this.player.absMoveTo(pos.x, pos.y, pos.z, yaw, pitch);
-
-            this.send(
-                new ClientboundPlayerPositionPacket(pos.x, pos.y, pos.z, yaw, pitch, Collections.emptySet(),
-                    awaitingTeleport));
-            ci.cancel();
         }
+
+        original.call(destination, relatives);
     }
 
     @Inject(
         method = "onDisconnect",
         at = @At("HEAD")
     )
-    void onDisconnect(final Component reason, final CallbackInfo ci) {
-        final VsiServerShipWorld world = VSGameUtilsKt.getShipObjectWorld(this.server);
+    void onDisconnect(final DisconnectionDetails details, final CallbackInfo ci) {
+        final VsiServerShipWorld world = VSGameUtilsKt.getShipObjectWorld(this.player.level().getServer());
         if (world != null) {
             world.onDisconnect(VSGameUtilsKt.getPlayerWrapper(this.player));
         }
+    }
+
+    @Unique
+    private boolean vs$movedTooQuickly = false;
+
+    @Inject(method = "handlePlayerPositionChange", at = @At("HEAD"))
+    void beforePositionChange(final CallbackInfo ci) {
+        vs$movedTooQuickly = true;
+    }
+
+    /**
+     * Not reached if the player moved too quickly, which returns early.
+     */
+    @Inject(method = "handlePlayerPositionChange", at = @At("TAIL"))
+    void afterPositionChange(final CallbackInfo ci) {
+        vs$movedTooQuickly = false;
     }
 
     @Inject(
@@ -186,6 +168,11 @@ public abstract class MixinServerGamePacketListenerImpl {
         at = @At("TAIL")
     )
     void afterHandleMovePlayer(ServerboundMovePlayerPacket serverboundMovePlayerPacket, CallbackInfo ci) {
+        if (vs$movedTooQuickly) {
+            vs$movedTooQuickly = false;
+            return;
+        }
+
         if (this.player instanceof PlayerDuck duck) {
             duck.vs_setHandledMovePacket(true);
             if (duck.vs_getQueuedPositionUpdate() != null) {
