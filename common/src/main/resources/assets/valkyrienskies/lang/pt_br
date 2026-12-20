@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "Massa",
-  "category.valkyrienskies.driving": "Pilotagem",
+  "key.category.valkyrienskies.driving": "Pilotagem",
   "key.valkyrienskies.ship_cruise": "Cruzeiro",
   "key.valkyrienskies.ship_down": "Descer",
 

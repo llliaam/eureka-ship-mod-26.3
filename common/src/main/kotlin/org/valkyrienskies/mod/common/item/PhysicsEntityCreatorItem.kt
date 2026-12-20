@@ -30,7 +30,7 @@ class PhysicsEntityCreatorItem(
             val entity = ValkyrienSkiesMod.PHYSICS_ENTITY_TYPE.create(level)!!
             val shipId = level.shipObjectWorld.allocateShipId(level.dimensionId)
             val sphereRadius = 0.5
-            val offsetInLocal: Vector3dc = ctx.clickedFace.normal.toJOMLD().mul(sphereRadius)
+            val offsetInLocal: Vector3dc = ctx.clickedFace.unitVec3i.toJOMLD().mul(sphereRadius)
 
             val shipOn = ctx.level.getShipManagingPos(ctx.clickedPos)
             val offsetInGlobal = if (shipOn != null) {

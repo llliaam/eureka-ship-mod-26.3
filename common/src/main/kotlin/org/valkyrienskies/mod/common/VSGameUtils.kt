@@ -106,11 +106,11 @@ fun MinecraftServer.executeIf(condition: () -> Boolean, toExecute: Runnable) {
     }
 }
 
-val Level.yRange get() = LevelYRange(minBuildHeight, maxBuildHeight - 1)
+val Level.yRange get() = LevelYRange(minY, maxY)
 
 fun Level.isTickingChunk(pos: ChunkPos) = isTickingChunk(pos.x, pos.z)
 fun Level.isTickingChunk(chunkX: Int, chunkZ: Int) =
-    (chunkSource as ServerChunkCache).isPositionTicking(ChunkPos.asLong(chunkX, chunkZ))
+    (chunkSource as ServerChunkCache).isPositionTicking(ChunkPos.pack(chunkX, chunkZ))
 
 fun MinecraftServer.getLevelFromDimensionId(dimensionId: DimensionId): ServerLevel? {
     return getLevel(getResourceKey(dimensionId))
@@ -532,7 +532,11 @@ fun getShipMountedToData(passenger: Entity, partialTicks: Float? = null): ShipMo
     val shipObjectEntityMountedTo =
         passenger.level().getLoadedShipManagingPos(vehicle.position().toJOML()) ?: return null
     val mountedPosInShip: Vector3dc = vehicle.getPosition(partialTicks ?: 0.0f)
-        .add(0.0, vehicle.passengersRidingOffset + passenger.myRidingOffset, 0.0).toJOML()
+        .add(
+            0.0,
+            vehicle.getPassengerRidingPosition(passenger).y - vehicle.y - passenger.getVehicleAttachmentPoint(vehicle).y,
+            0.0
+        ).toJOML()
 
     return ShipMountedToData(shipObjectEntityMountedTo, mountedPosInShip)
 }

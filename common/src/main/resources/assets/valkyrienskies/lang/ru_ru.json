@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "Масса",
-  "category.valkyrienskies.driving": "Управление",
+  "key.category.valkyrienskies.driving": "Управление",
   "key.valkyrienskies.ship_cruise": "Крейсерский ход",
   "key.valkyrienskies.ship_down": "Спуск",
 

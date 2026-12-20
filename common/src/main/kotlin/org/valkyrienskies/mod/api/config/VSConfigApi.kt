@@ -1,7 +1,7 @@
 package org.valkyrienskies.mod.api.config
 
 import net.minecraftforge.common.ForgeConfigSpec
-import net.minecraftforge.fml.config.ModConfig
+import net.neoforged.fml.config.ModConfig
 import org.valkyrienskies.core.impl.api_impl.config.VsiConfigModelImpl
 import org.valkyrienskies.core.internal.config.VsiConfigModel
 import org.valkyrienskies.core.internal.config.VsiConfigModelCategory
@@ -39,7 +39,7 @@ object VSConfigApi {
     fun VsiConfigModel.update(forgeConfig: ModConfig, configType: ConfigType, updatedEntries: MutableSet<ConfigUpdateEntry>) {
         root.forEachEntry { category, node ->
             val forgeKey = (category + node.name).joinToString(".")
-            forgeConfig.configData.get<Any>(forgeKey)?.let { newValue ->
+            forgeConfig.loadedConfig?.config()?.get<Any>(forgeKey)?.let { newValue ->
                 val defaultValue = node.default
                 if (defaultValue != null) {
                     val convertedValue = when {

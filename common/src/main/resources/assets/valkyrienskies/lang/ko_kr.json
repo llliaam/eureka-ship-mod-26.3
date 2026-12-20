@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "질량",
-  "category.valkyrienskies.driving": "운전",
+  "key.category.valkyrienskies.driving": "운전",
   "key.valkyrienskies.ship_cruise": "크루즈",
   "key.valkyrienskies.ship_down": "하강",
 

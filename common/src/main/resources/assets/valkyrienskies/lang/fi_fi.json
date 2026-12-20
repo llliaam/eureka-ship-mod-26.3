@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "Massa",  
-  "category.valkyrienskies.driving": "Ajaminen",  
+  "key.category.valkyrienskies.driving": "Ajaminen",  
   "key.valkyrienskies.ship_cruise": "Risteily",
   "key.valkyrienskies.ship_down": "Laskeudu",
 

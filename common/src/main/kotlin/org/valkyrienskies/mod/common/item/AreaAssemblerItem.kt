@@ -1,5 +1,6 @@
 package org.valkyrienskies.mod.common.item
 
+import org.valkyrienskies.mod.util.firstSelectedPos
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Vec3i
 import net.minecraft.network.chat.Component
@@ -40,10 +41,9 @@ class AreaAssemblerItem(
                 // Make a ship
                 val dimensionId = level.dimensionId
 
-                if (item.tag != null && item.tag!!.contains("firstPosX")) {
-                    val firstPosX = item.tag!!.getInt("firstPosX")
-                    val firstPosY = item.tag!!.getInt("firstPosY")
-                    val firstPosZ = item.tag!!.getInt("firstPosZ")
+                val firstPos = item.firstSelectedPos
+                if (firstPos != null) {
+                    val (firstPosX, firstPosY, firstPosZ) = Triple(firstPos.x, firstPos.y, firstPos.z)
                     if (level.shipObjectWorld.isBlockInShipyard(blockPos.x, blockPos.y, blockPos.z, dimensionId) != level.shipObjectWorld.isBlockInShipyard(firstPosX, firstPosY, firstPosZ, dimensionId)) {
                         ctx.player?.sendSystemMessage(Component.literal("Cannot assemble between ship and world!"))
                     } else if (level.getLoadedShipManagingPos(blockPos) != level.getLoadedShipManagingPos(Vec3i(firstPosX, firstPosY, firstPosZ))) {
@@ -55,18 +55,12 @@ class AreaAssemblerItem(
                         val upperCorner = BlockPos(blockAABB.maxX, blockAABB.maxY, blockAABB.maxZ)
 
                         val ship = ShipAssembler.assembleToShip(level, BlockPos.betweenClosed(lowerCorner, upperCorner).map{ it.mutable() }.toSet(), 1.0)
-                        ctx.player?.sendSystemMessage(Component.translatable("command.valkyrienskies.shipify.success_one", ship.slug))
+                        ctx.player?.sendSystemMessage(Component.translatable("command.valkyrienskies.shipify.success_one", ship.slug.toString()))
 
                     }
-                    item.tag!!.remove("firstPosX")
-                    item.tag!!.remove("firstPosY")
-                    item.tag!!.remove("firstPosZ")
+                    item.firstSelectedPos = null
                 } else {
-                    item.tag = item.orCreateTag.apply {
-                        putInt("firstPosX", blockPos.x)
-                        putInt("firstPosY", blockPos.y)
-                        putInt("firstPosZ", blockPos.z)
-                    }
+                    item.firstSelectedPos = blockPos
                     ctx.player?.sendSystemMessage(
                         Component.literal("First block selected: (${blockPos.x}, ${blockPos.y}, ${blockPos.z})"))
                 }

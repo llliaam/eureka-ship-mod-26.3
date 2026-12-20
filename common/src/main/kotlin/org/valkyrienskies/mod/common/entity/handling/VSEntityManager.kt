@@ -10,7 +10,6 @@ import org.valkyrienskies.mod.common.ValkyrienSkiesMod
 import org.valkyrienskies.mod.common.networking.PacketSyncVSEntityTypes
 import org.valkyrienskies.mod.common.util.MinecraftPlayer
 import org.valkyrienskies.mod.common.vsCore
-import org.valkyrienskies.mod.compat.CreateCompat
 import java.time.Duration
 import kotlin.text.RegexOption.IGNORE_CASE
 
@@ -57,9 +56,6 @@ object VSEntityManager {
     }
 
     fun getHandler(entity: Entity): VSEntityHandler {
-        if (CreateCompat.isContraption(entity)) {
-            return contraptionHandler
-        }
         return entityHandlers[entity.type] ?: getDefaultHandler(entity)
     }
 

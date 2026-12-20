@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "Kütle",
-  "category.valkyrienskies.driving": "Sürüş",
+  "key.category.valkyrienskies.driving": "Sürüş",
   "key.valkyrienskies.ship_cruise": "Seyir",
   "key.valkyrienskies.ship_down": "Alçal",
 

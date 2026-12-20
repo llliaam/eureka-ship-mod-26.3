@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "فالكايرين سكايز",
 
   "tooltip.valkyrienskies.mass": "الكتلة",  
-  "category.valkyrienskies.driving": "القيادة",  
+  "key.category.valkyrienskies.driving": "القيادة",  
   "key.valkyrienskies.ship_cruise": "الإبحار",
   "key.valkyrienskies.ship_down": "الانخفاض",
 

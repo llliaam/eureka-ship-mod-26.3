@@ -50,9 +50,17 @@ Sources and build files are untouched. Result: pending.
   `LevelRenderer$RenderChunkInfo`, `LevelRenderer$RenderChunkStorage`, `ChunkCompileTask`, `ChunkTaskResult`.
   `RebuildTask` is provisionally mapped to `SectionRenderDispatcher$RenderSection$CompileTask`.
 
+## Equivalent replacements to check in game
+
+- `ConnectionCheckerItem`: item ticking is server-only now, so the smoke markers are sent to the holder by the server.
+- `getShipMountedToData`: `passengersRidingOffset + myRidingOffset` became the vertical part of the attachment points. Compare seat height with 1.20.1.
+- Ship data is stored as `valkyrienskies:vs_ship_data`, so its file path differs from 1.20.1. Old worlds are not migrated.
+- Commands: numeric permission levels from the config are mapped to the new permission sets, levels above 4 are never granted.
+
 ## Remaining errors
 
-`:common:compileKotlin`: 414 errors after the toolchain switch, 302 after renaming moved classes.
+`:common:compileKotlin`: 414 errors after the toolchain switch, 302 after renaming moved classes,
+152 after porting permissions, item data, saved data, config, key bindings and command errors.
 Java sources and mixins have not been compiled yet (Kotlin runs first), so this is not the full count.
 
 Static check of 2.4.11 against the 26.3 sources (by class/member name only, signatures not checked yet).

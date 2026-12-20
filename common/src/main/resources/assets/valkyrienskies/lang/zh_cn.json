@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "瓦尔基里天空",
 
   "tooltip.valkyrienskies.mass": "质量",
-  "category.valkyrienskies.driving": "驾驶",
+  "key.category.valkyrienskies.driving": "驾驶",
   "key.valkyrienskies.ship_cruise": "巡航",
   "key.valkyrienskies.ship_down": "下降",
 

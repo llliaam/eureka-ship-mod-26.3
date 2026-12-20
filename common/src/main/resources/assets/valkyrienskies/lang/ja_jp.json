@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "質量",
-  "category.valkyrienskies.driving": "操縦",
+  "key.category.valkyrienskies.driving": "操縦",
   "key.valkyrienskies.ship_cruise": "巡航",
   "key.valkyrienskies.ship_down": "下降",
 

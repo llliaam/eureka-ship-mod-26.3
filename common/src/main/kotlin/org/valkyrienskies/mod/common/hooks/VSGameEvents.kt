@@ -2,11 +2,8 @@ package org.valkyrienskies.mod.common.hooks
 
 import com.mojang.blaze3d.vertex.PoseStack
 import it.unimi.dsi.fastutil.objects.ObjectList
-import me.jellysquid.mods.sodium.client.render.chunk.ChunkRenderMatrices
-import me.jellysquid.mods.sodium.client.render.chunk.lists.SortedRenderLists
-import me.jellysquid.mods.sodium.client.render.chunk.terrain.TerrainRenderPass
 import net.minecraft.client.renderer.LevelRenderer
-import net.minecraft.client.renderer.LevelRenderer.RenderChunkInfo
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection
 import net.minecraft.client.renderer.rendertype.RenderType
 import net.minecraft.world.level.entity.EntityAccess
 import net.minecraft.world.level.entity.EntitySection
@@ -38,9 +35,6 @@ object VSGameEvents {
     val postRenderShip = EventEmitterImpl<ShipRenderEvent>()
     val entitySectionSetShip = EventEmitterImpl<EntitySectionSetShip>()
     val shipsStartRendering = EventEmitterImpl<ShipStartRenderEvent>()
-    val renderShipSodium = EventEmitterImpl<ShipRenderEventSodium>()
-    val postRenderShipSodium = EventEmitterImpl<ShipRenderEventSodium>()
-    val shipsStartRenderingSodium = EventEmitterImpl<ShipStartRenderEventSodium>()
 
     data class EntitySectionSetShip(
         val section: EntitySection<EntityAccess>,
@@ -64,27 +58,13 @@ object VSGameEvents {
         val camX: Double, val camY: Double, val camZ: Double,
         val projectionMatrix: Matrix4f,
         val ship: ClientShip,
-        val chunks: ObjectList<RenderChunkInfo>
+        val chunks: ObjectList<RenderSection>
     )
 
     data class ShipSplitEvent(
         val ship: ShipId,
         val newShip: ShipId,
         val blocks: DenseBlockPosSet
-    )
-
-    data class ShipStartRenderEventSodium(
-        val pass: TerrainRenderPass,
-        val matrices: ChunkRenderMatrices,
-        val camX: Double, val camY: Double, val camZ: Double
-    )
-
-    data class ShipRenderEventSodium(
-        val pass: TerrainRenderPass,
-        val matrices: ChunkRenderMatrices,
-        val camX: Double, val camY: Double, val camZ: Double,
-        val ship: ClientShip,
-        val chunks: SortedRenderLists
     )
 }
 

@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "द्रव्यमान",
-  "category.valkyrienskies.driving": "ड्राइविंग",
+  "key.category.valkyrienskies.driving": "ड्राइविंग",
   "key.valkyrienskies.ship_cruise": "क्रूज़",
   "key.valkyrienskies.ship_down": "नीचे उतरें",
 

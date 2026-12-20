@@ -1,5 +1,9 @@
 package org.valkyrienskies.mod.common
 
+import net.minecraft.world.level.saveddata.SavedDataType
+import net.minecraft.util.datafix.DataFixTypes
+import net.minecraft.resources.Identifier
+import com.mojang.serialization.Codec
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.level.saveddata.SavedData
 import org.valkyrienskies.core.internal.world.VsiPipeline
@@ -12,7 +16,7 @@ import org.valkyrienskies.core.internal.world.VsiPipeline
 class ShipSavedData : SavedData() {
 
     companion object {
-        const val SAVED_DATA_ID = "vs_ship_data"
+        private val SAVED_DATA_ID = Identifier.fromNamespaceAndPath(ValkyrienSkiesMod.MOD_ID, "vs_ship_data")
         private const val QUERYABLE_SHIP_DATA_NBT_KEY = "queryable_ship_data"
         private const val CHUNK_ALLOCATOR_NBT_KEY = "chunk_allocator"
         private const val PIPELINE_NBT_KEY = "vs_pipeline"
@@ -21,14 +25,21 @@ class ShipSavedData : SavedData() {
             return ShipSavedData().apply { pipeline = vsCore.newPipeline() }
         }
 
+        private val CODEC: Codec<ShipSavedData> = CompoundTag.CODEC.xmap(::load) { it.save(CompoundTag()) }
+
+        // The data fixer leaves the opaque ship bytes alone, any type without a schema for them works
+        @JvmField
+        val TYPE: SavedDataType<ShipSavedData> =
+            SavedDataType(SAVED_DATA_ID, ::createEmpty, CODEC, DataFixTypes.SAVED_DATA_COMMAND_STORAGE)
+
         @JvmStatic
         fun load(compoundTag: CompoundTag): ShipSavedData {
             val data = ShipSavedData()
 
             // Read bytes from the [CompoundTag]
-            val queryableShipDataAsBytes = compoundTag.getByteArray(QUERYABLE_SHIP_DATA_NBT_KEY)
-            val chunkAllocatorAsBytes = compoundTag.getByteArray(CHUNK_ALLOCATOR_NBT_KEY)
-            val pipelineAsBytes = compoundTag.getByteArray(PIPELINE_NBT_KEY)
+            val queryableShipDataAsBytes = compoundTag.getByteArray(QUERYABLE_SHIP_DATA_NBT_KEY).orElse(ByteArray(0))
+            val chunkAllocatorAsBytes = compoundTag.getByteArray(CHUNK_ALLOCATOR_NBT_KEY).orElse(ByteArray(0))
+            val pipelineAsBytes = compoundTag.getByteArray(PIPELINE_NBT_KEY).orElse(ByteArray(0))
 
             try {
                 if (pipelineAsBytes.isNotEmpty()) {
@@ -50,7 +61,7 @@ class ShipSavedData : SavedData() {
     var loadingException: Throwable? = null
         private set
 
-    override fun save(compoundTag: CompoundTag): CompoundTag {
+    fun save(compoundTag: CompoundTag): CompoundTag {
         compoundTag.putByteArray(PIPELINE_NBT_KEY, vsCore.serializePipeline(pipeline))
 
         return compoundTag

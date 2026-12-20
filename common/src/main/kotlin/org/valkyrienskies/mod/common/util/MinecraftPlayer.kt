@@ -1,5 +1,6 @@
 package org.valkyrienskies.mod.common.util
 
+import org.valkyrienskies.mod.util.hasPermissions
 import net.minecraft.world.entity.player.Player
 import org.joml.Vector3d
 import org.valkyrienskies.core.api.ships.properties.ShipId

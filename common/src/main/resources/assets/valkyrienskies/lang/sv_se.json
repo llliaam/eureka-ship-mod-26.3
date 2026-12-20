@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "Massa",
-  "category.valkyrienskies.driving": "Körning",
+  "key.category.valkyrienskies.driving": "Körning",
   "key.valkyrienskies.ship_cruise": "Kryssning",
   "key.valkyrienskies.ship_down": "Sänk",
 

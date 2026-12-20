@@ -1,7 +1,7 @@
 package org.valkyrienskies.mod.common.config
 
 import net.minecraftforge.common.ForgeConfigSpec
-import net.minecraftforge.fml.config.ModConfig
+import net.neoforged.fml.config.ModConfig
 import org.jetbrains.annotations.ApiStatus
 import org.valkyrienskies.mod.api.config.VSConfigApi
 import org.valkyrienskies.mod.api.config.VSConfigApi.buildForgeConfigSpec

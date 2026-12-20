@@ -106,26 +106,26 @@ object CompatUtil {
      * Get the vanilla heightmap position in world space, then raycast only the space above it for ships.
      */
     fun getWorldHeightmapPosIncludingShips(level: Level, types: Types, pos: BlockPos): BlockPos {
-        val worldHeight = BlockPos.containing(toSameSpaceAs(level, level.getHeightmapPos(types, pos).center, targetShip = null))
+        val worldHeight = BlockPos.containing(toSameSpaceAs(level, Vec3.atCenterOf(level.getHeightmapPos(types, pos)), targetShip = null))
         val shipSurfaceHit = getShipHeightmapHitAboveWorldHeight(level, types, worldHeight) ?: return worldHeight
         val shipHeightY = Mth.floor(Math.nextDown(shipSurfaceHit.location.y)) + 1
         return BlockPos(worldHeight.x, shipHeightY, worldHeight.z)
     }
 
     fun getWorldHeightIncludingShips(level: Level, types: Types, x: Int, z: Int): Int =
-        getWorldHeightmapPosIncludingShips(level, types, BlockPos(x, level.minBuildHeight, z)).y
+        getWorldHeightmapPosIncludingShips(level, types, BlockPos(x, level.minY, z)).y
 
     fun getShipHeightmapPosAboveWorldHeight(level: Level, types: Types, worldHeight: BlockPos): BlockPos? {
         return getShipHeightmapHitAboveWorldHeight(level, types, worldHeight)?.blockPos?.immutable()
     }
 
     fun getShipHeightmapHitAboveWorldHeight(level: Level, types: Types, worldHeight: BlockPos): BlockHitResult? {
-        if (worldHeight.y >= level.maxBuildHeight) {
+        if (worldHeight.y > level.maxY) {
             return null
         }
 
-        val start = Vec3(worldHeight.x + 0.5, level.maxBuildHeight.toDouble(), worldHeight.z + 0.5)
-        val end = worldHeight.center
+        val start = Vec3(worldHeight.x + 0.5, (level.maxY + 1).toDouble(), worldHeight.z + 0.5)
+        val end = Vec3.atCenterOf(worldHeight)
         if (types == Types.MOTION_BLOCKING_NO_LEAVES) {
             return clipAboveWorldHeightIgnoringLeafHits(level, start, end)
         }
@@ -191,7 +191,7 @@ object CompatUtil {
         val listener = level.lightEngine.getLayerListener(lightType)
         if (ship == null) return listener.getLightValue(pos)
 
-        val worldPos = BlockPos.containing(ship.shipToWorld.transformPosition(pos.center))
+        val worldPos = BlockPos.containing(ship.shipToWorld.transformPosition(Vec3.atCenterOf(pos)))
         return when (lightType) {
             LightLayer.BLOCK -> {
                 // Block lighting: combine on-ship light with in-world.

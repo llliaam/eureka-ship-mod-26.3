@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "Masa",
-  "category.valkyrienskies.driving": "Sterowanie",
+  "key.category.valkyrienskies.driving": "Sterowanie",
   "key.valkyrienskies.ship_cruise": "Wznoszenie",
   "key.valkyrienskies.ship_down": "Opadanie",
 

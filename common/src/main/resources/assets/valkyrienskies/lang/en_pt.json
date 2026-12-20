@@ -2,7 +2,7 @@
   "itemGroup.valkyrienSkies": "Valkyrien Skies",
 
   "tooltip.valkyrienskies.mass": "Burden o’ the Hull",
-  "category.valkyrienskies.driving": "Sailin'",
+  "key.category.valkyrienskies.driving": "Sailin'",
   "key.valkyrienskies.ship_cruise": "Smooth Sailin'",
   "key.valkyrienskies.ship_down": "Sink",
 

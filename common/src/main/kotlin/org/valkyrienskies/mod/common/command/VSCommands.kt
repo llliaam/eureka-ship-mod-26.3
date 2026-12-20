@@ -1,7 +1,7 @@
 package org.valkyrienskies.mod.common.command
 
 import com.mojang.brigadier.CommandDispatcher
-import net.minecraft.commands.CommandRuntimeException
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands.literal
 import net.minecraft.commands.SharedSuggestionProvider
@@ -94,7 +94,7 @@ val SharedSuggestionProvider.shipWorld: ShipWorld
                 return this.minecraft.level.shipObjectWorld
             } else {
                 // Shouldn't happen
-                throw CommandRuntimeException(Component.literal("Command source wasn't CommandSourceStack or ClientSuggestionProvider? Please report this as a bug"))
+                throw SimpleCommandExceptionType(Component.literal("Command source wasn't CommandSourceStack or ClientSuggestionProvider? Please report this as a bug")).create()
             }
             )
     }
