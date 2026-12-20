@@ -11,9 +11,9 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 @Mixin(PathfinderMob.class)
 public abstract class MixinPathfinderMob {
-    // Used by Entity.restrictTo();
+    // Used by setHomeTo, called restrictTo in 1.20.1
     @Redirect(
-            method = "tickLeash",
+            method = "whenLeashedTo",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/entity/Entity;blockPosition()Lnet/minecraft/core/BlockPos;"
@@ -33,7 +33,7 @@ public abstract class MixinPathfinderMob {
     }
 
     @Redirect(
-            method = "tickLeash",
+            method = "closeRangeLeashBehaviour",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/entity/PathfinderMob;distanceTo(Lnet/minecraft/world/entity/Entity;)F"
@@ -48,7 +48,7 @@ public abstract class MixinPathfinderMob {
 
     // BAD CODE
     @Redirect(
-            method = "tickLeash",
+            method = "closeRangeLeashBehaviour",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/entity/Entity;getX()D",
@@ -60,7 +60,7 @@ public abstract class MixinPathfinderMob {
     }
 
     @Redirect(
-            method = "tickLeash",
+            method = "closeRangeLeashBehaviour",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/entity/Entity;getY()D",
@@ -72,7 +72,7 @@ public abstract class MixinPathfinderMob {
     }
 
     @Redirect(
-            method = "tickLeash",
+            method = "closeRangeLeashBehaviour",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/entity/Entity;getZ()D",

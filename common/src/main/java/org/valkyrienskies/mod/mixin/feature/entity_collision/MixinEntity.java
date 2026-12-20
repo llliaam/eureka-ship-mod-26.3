@@ -238,7 +238,7 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
         at = @At("HEAD")
     )
     private void markImpulsedFirstTick(CallbackInfo ci) {
-        if (firstTick && getDraggingInformation().isEntityBeingDraggedByAShip() && !level.isClientSide) {
+        if (firstTick && getDraggingInformation().isEntityBeingDraggedByAShip() && !level.isClientSide()) {
             hasImpulse = true;
         }
     }
@@ -250,7 +250,7 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
     private void postBaseTick(final CallbackInfo ci) {
         final EntityDraggingInformation entityDraggingInformation = getDraggingInformation();
 
-        if (level != null && level.isClientSide && tickCount > 1) { //baseTick sets the firstTick false, use tickCount instead.
+        if (level != null && level.isClientSide() && tickCount > 1) { //baseTick sets the firstTick false, use tickCount instead.
             final Ship ship = VSGameUtilsKt.getLoadedShipManagingPos(level, getOnPos());
             if (ship != null) {
 //                if (entityDraggingInformation.getLastShipStoodOnServerWriteOnly() == null) {

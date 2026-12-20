@@ -3,7 +3,6 @@ package org.valkyrienskies.mod.common.world
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.level.ChunkPos
-import org.apache.commons.lang3.mutable.MutableObject
 import org.valkyrienskies.core.internal.world.VsiServerShipWorld
 import org.valkyrienskies.core.internal.world.chunks.VsiChunkUnwatchTask
 import org.valkyrienskies.core.internal.world.chunks.VsiChunkWatchTask
@@ -42,7 +41,7 @@ object ChunkManagement {
                             logger.warn("Player received watch task for chunk in dimension that they are not also in!")
                         }
                         val map = level.chunkSource.chunkMap as ChunkMapAccessor
-                        map.callUpdateChunkTracking(serverPlayer, chunkPos, MutableObject(), false, true)
+                        map.callMarkChunkPendingToSend(serverPlayer, chunkPos)
                     }
                 }
             }

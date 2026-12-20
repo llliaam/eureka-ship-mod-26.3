@@ -21,14 +21,14 @@ public class WalkNodeEvaluatorMixin {
     @Unique
     private static boolean isModifyingPathType = false;
 
-    //Several node evaluators use getBlockPathTypeRaw, including WalkNodeEvaluator's specialized getBlockPathTypeStatic.
+    //Several node evaluators use getPathTypeFromState, including WalkNodeEvaluator's specialized getBlockPathTypeStatic.
     //Mojang should really put this in the base NodeEvaluator.
     @Shadow()
-    protected static PathType getBlockPathTypeRaw(final BlockGetter blockGetter, final BlockPos blockPos) {
+    protected static PathType getPathTypeFromState(final BlockGetter blockGetter, final BlockPos blockPos) {
         return null;
     }
 
-    @Inject(method = "getBlockPathTypeRaw", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "getPathTypeFromState", at = @At("RETURN"), cancellable = true)
     private static void getBlockPathTypeForShips(final BlockGetter blockGetter, final BlockPos blockPos,
         final CallbackInfoReturnable<PathType> cir) {
         if (isModifyingPathType || !VSGameConfig.SERVER.getAiOnShips()) {
@@ -47,11 +47,11 @@ public class WalkNodeEvaluatorMixin {
                 (x, y, z) -> {
                     final BlockPos groundPos = BlockPos.containing(x, y, z);
                     PathType pathType =
-                        getBlockPathTypeRaw(((PathNavigationRegionAccessor) blockGetter).getLevel(), groundPos);
+                        getPathTypeFromState(((PathNavigationRegionAccessor) blockGetter).getLevel(), groundPos);
                     //Check block path types all around target for walkable space. Not accurate, but helps with pathfinding on ships.
                     for (final Direction dir : Direction.values()) {
                         if (pathType == PathType.OPEN || pathType == PathType.BLOCKED) {
-                            pathType = getBlockPathTypeRaw(((PathNavigationRegionAccessor) blockGetter).getLevel(),
+                            pathType = getPathTypeFromState(((PathNavigationRegionAccessor) blockGetter).getLevel(),
                                 groundPos.relative(dir));
                         } else {
                             break;

@@ -1,7 +1,10 @@
 package org.valkyrienskies.mod.mixin.feature.save_mob_location_on_ship;
 
-import net.minecraft.nbt.CompoundTag;
+import com.mojang.serialization.Codec;
+import java.util.Optional;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -34,16 +37,16 @@ public class MixinMob implements ShipyardPosSavable {
      * @author G_Mungus
      */
     @Inject(method = "addAdditionalSaveData", at = @At("RETURN"))
-    public void addAdditionalSaveDataMixin(CompoundTag nbt, CallbackInfo info) {
+    public void addAdditionalSaveDataMixin(ValueOutput output, CallbackInfo info) {
         Vector3d position = this.valkyrienskies$getUnloadedShipyardPos();
         if (position != null && VSGameConfig.SERVER.getSaveMobsPositionOnShip()) {
-            nbt.putDouble("valkyrienskies$unloadedX",position.x);
-            nbt.putDouble("valkyrienskies$unloadedY",position.y);
-            nbt.putDouble("valkyrienskies$unloadedZ", position.z);
+            output.putDouble("valkyrienskies$unloadedX",position.x);
+            output.putDouble("valkyrienskies$unloadedY",position.y);
+            output.putDouble("valkyrienskies$unloadedZ", position.z);
         } else {
-            nbt.remove("valkyrienskies$unloadedX");
-            nbt.remove("valkyrienskies$unloadedY");
-            nbt.remove("valkyrienskies$unloadedZ");
+            output.discard("valkyrienskies$unloadedX");
+            output.discard("valkyrienskies$unloadedY");
+            output.discard("valkyrienskies$unloadedZ");
         }
     }
 
@@ -54,10 +57,12 @@ public class MixinMob implements ShipyardPosSavable {
      * @author G_Mungus
      */
     @Inject(method = "readAdditionalSaveData", at = @At("RETURN"))
-    public void readAdditionalSaveData(CompoundTag nbt, CallbackInfo info) {
-        if (nbt.contains("valkyrienskies$unloadedX") && nbt.contains("valkyrienskies$unloadedY") && nbt.contains("valkyrienskies$unloadedZ")) {
-            double[] xyz = {nbt.getDouble("valkyrienskies$unloadedX"), nbt.getDouble("valkyrienskies$unloadedY"), nbt.getDouble("valkyrienskies$unloadedZ")};
-            this.valkyrienskies$setUnloadedShipyardPos(new Vector3d(xyz));
+    public void readAdditionalSaveData(ValueInput input, CallbackInfo info) {
+        final Optional<Double> x = input.read("valkyrienskies$unloadedX", Codec.DOUBLE);
+        final Optional<Double> y = input.read("valkyrienskies$unloadedY", Codec.DOUBLE);
+        final Optional<Double> z = input.read("valkyrienskies$unloadedZ", Codec.DOUBLE);
+        if (x.isPresent() && y.isPresent() && z.isPresent()) {
+            this.valkyrienskies$setUnloadedShipyardPos(new Vector3d(x.get(), y.get(), z.get()));
         }
     }
 

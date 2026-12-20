@@ -175,7 +175,7 @@ object MassDatapackResolver : BlockStateInfoProvider {
      * @see generateShapeFromVoxel
      */
     @JvmStatic
-    fun generateStairCollisionShapes(stairShapes: Array<VoxelShape>): Map<VoxelShape, SolidBlockShape> {
+    fun generateStairCollisionShapes(stairShapes: List<VoxelShape>): Map<VoxelShape, SolidBlockShape> {
         val testPoints = listOf(
             CollisionPoint(.25f, .25f, .25f, .25f),
             CollisionPoint(.25f, .25f, .75f, .25f),
@@ -310,7 +310,10 @@ object MassDatapackResolver : BlockStateInfoProvider {
 
         // Create a map of common VoxelShape to Lod1SolidCollisionShape
         val voxelShapeToCollisionShapeMap = generateStairCollisionShapes(
-            StairBlockAccessor.getTopShapes() + StairBlockAccessor.getBottomShapes() + SlabBlockAccessor.getBottomAABB() + SlabBlockAccessor.getTopAABB()
+            listOf(
+                StairBlockAccessor.getTopOuterShapes(), StairBlockAccessor.getTopStraightShapes(), StairBlockAccessor.getTopInnerShapes(),
+                StairBlockAccessor.getBottomOuterShapes(), StairBlockAccessor.getBottomStraightShapes(), StairBlockAccessor.getBottomInnerShapes()
+            ).flatMap { it.values } + SlabBlockAccessor.getBottomAABB() + SlabBlockAccessor.getTopAABB()
         )
 
         val generatedCollisionShapesMap = HashMap<VoxelShape, SolidBlockShape?>()

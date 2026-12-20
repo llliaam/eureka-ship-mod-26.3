@@ -43,16 +43,16 @@ public class MixinPathNavigation {
     private BlockState vs$getBlockStateIsNotStable(
         Level instance, BlockPos blockPos, Operation<BlockState> original) {
         BlockState originalState = original.call(instance, blockPos);
-        if (originalState.isSolidRender(instance, blockPos)) return originalState;
+        if (originalState.isSolidRender()) return originalState;
         Iterable<Vector3d> candidates = ValkyrienSkies.positionToNearbyShips(instance, blockPos.above().getX(), blockPos.above().getY(), blockPos.above().getZ());
         for (Vector3d candidate : candidates) {
             Ship ship = ValkyrienSkies.getShipManagingBlock(instance, candidate);
             if (ship == null) continue;
-            Vector3dc upVector = ship.getTransform().getShipToWorld().transformDirection(VectorConversionsMCKt.toJOMLD(Direction.UP.getNormal())).normalize();
-            Direction closestDirection = Direction.getNearest(upVector.x(), upVector.y(), upVector.z()).getOpposite();
+            Vector3dc upVector = ship.getTransform().getShipToWorld().transformDirection(VectorConversionsMCKt.toJOMLD(Direction.UP.getUnitVec3i())).normalize();
+            Direction closestDirection = Direction.getApproximateNearest(upVector.x(), upVector.y(), upVector.z()).getOpposite();
             BlockPos candidatePos = BlockPos.containing(ValkyrienSkies.toMinecraft(candidate)).relative(closestDirection);
             BlockState candidateState = original.call(instance, candidatePos);
-            if (candidateState.isSolidRender(instance, candidatePos)) {
+            if (candidateState.isSolidRender()) {
                 return candidateState;
             }
         }

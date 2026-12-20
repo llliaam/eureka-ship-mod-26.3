@@ -30,7 +30,7 @@ public class MixinEntitySection implements OfShip {
     }
 
     @ModifyVariable(
-        method = "getEntities(Lnet/minecraft/world/phys/AABB;Lnet/minecraft/util/AbortableIterationConsumer;)Lnet/minecraft/util/AbortableIterationConsumer$Continuation;",
+        method = "getEntities(Lnet/minecraft/world/phys/AABB;Lnet/minecraft/util/AbortableIterationConsumer;)Lnet/minecraft/util/Continuation;",
         at = @At("HEAD"),
         ordinal = 0,
         argsOnly = true)
@@ -44,7 +44,7 @@ public class MixinEntitySection implements OfShip {
     }
 
     @ModifyVariable(
-        method = "getEntities(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Lnet/minecraft/util/AbortableIterationConsumer;)Lnet/minecraft/util/AbortableIterationConsumer$Continuation;",
+        method = "getEntities(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Lnet/minecraft/util/AbortableIterationConsumer;)Lnet/minecraft/util/Continuation;",
         at = @At("HEAD"),
         ordinal = 0,
         argsOnly = true)

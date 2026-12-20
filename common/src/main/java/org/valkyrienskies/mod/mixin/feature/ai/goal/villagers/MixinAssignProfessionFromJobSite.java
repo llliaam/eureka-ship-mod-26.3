@@ -13,7 +13,7 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 @Mixin(AssignProfessionFromJobSite.class)
 public class MixinAssignProfessionFromJobSite {
-    @WrapOperation(method = "method_46890(Lnet/minecraft/world/entity/ai/behavior/declarative/BehaviorBuilder$Instance;Lnet/minecraft/world/entity/ai/behavior/declarative/MemoryAccessor;Lnet/minecraft/world/entity/ai/behavior/declarative/MemoryAccessor;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)Z", at = @At(
+    @WrapOperation(method = "lambda$create$2", at = @At(
         value = "INVOKE",
         target = "Lnet/minecraft/core/BlockPos;closerToCenterThan(Lnet/minecraft/core/Position;D)Z"))
     private static boolean onCloserToCenterThan(BlockPos instance, Position position, double v,

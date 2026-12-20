@@ -18,11 +18,11 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 public class MixinLocateHiveGoal {
     @Shadow
     @Final
-    Bee field_20375;
+    Bee this$0;
 
     @WrapOperation(method = "findNearbyHivesWithSpace", at = @At(value = "INVOKE", target = "Ljava/util/stream/Stream;sorted(Ljava/util/Comparator;)Ljava/util/stream/Stream;"))
     private Stream<BlockPos> onComparingDouble(Stream<BlockPos> instance, Comparator<BlockPos> comparator,
         Operation<Stream<BlockPos>> original, @Local BlockPos blockPos) {
-        return original.call(instance, Comparator.comparingDouble( pos -> BlockPos.containing(VSGameUtilsKt.toWorldCoordinates(this.field_20375.level(), (BlockPos) pos)).distSqr(blockPos)));
+        return original.call(instance, Comparator.comparingDouble( pos -> BlockPos.containing(VSGameUtilsKt.toWorldCoordinates(this.this$0.level(), (BlockPos) pos)).distSqr(blockPos)));
     }
 }

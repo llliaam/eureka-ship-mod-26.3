@@ -3,6 +3,7 @@ package org.valkyrienskies.mod.mixin.feature.sculk;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -20,9 +21,9 @@ public abstract class MixinVibrationSystem {
             method = "scheduleVibration"
     )
     private void scheduleVibration(
-        ServerLevel level, VibrationSystem.Data data, GameEvent gameEvent, GameEvent.Context context, Vec3 pos, Vec3 sensorPos,
+        ServerLevel level, VibrationSystem.Data data, Holder<GameEvent> gameEvent, GameEvent.Context context, Vec3 pos, Vec3 sensorPos,
         Operation<Void> original
-    ) { // GameEvent changed to Holder<GameEvent> in 1.21
+    ) {
         original.call(level, data, gameEvent, context,
             VectorConversionsMCKt.toMinecraft(VSGameUtilsKt.getWorldCoordinates(level, BlockPos.containing(pos), VectorConversionsMCKt.toJOML(pos))),
             VectorConversionsMCKt.toMinecraft(VSGameUtilsKt.getWorldCoordinates(level, BlockPos.containing(sensorPos), VectorConversionsMCKt.toJOML(sensorPos)))

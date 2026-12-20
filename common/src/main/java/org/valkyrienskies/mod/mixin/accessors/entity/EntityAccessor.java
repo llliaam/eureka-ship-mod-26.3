@@ -19,7 +19,7 @@ public interface EntityAccessor {
     @Accessor("blockPosition")
     BlockPos getBlockPosition();
 
-    @Accessor("feetBlockState")
+    @Accessor("inBlockState")
     void setFeetBlockState(BlockState feetBlockState);
 
     @Accessor("portalCooldown")
@@ -27,7 +27,4 @@ public interface EntityAccessor {
 
     @Accessor("portalCooldown")
     int getPortalCooldown();
-
-    @Accessor("portalEntrancePos")
-    BlockPos getPortalEntrancePos();
 }

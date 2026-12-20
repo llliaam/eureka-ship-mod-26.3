@@ -1,6 +1,10 @@
 package org.valkyrienskies.mod.mixin.feature.bed_fix;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -39,4 +43,21 @@ public abstract class MixinServerPlayer extends Entity {
         }
     }
 
+
+    /**
+     * @author Bunting_chj
+     * @reason prevent respawning to shipyard when ship is deleted
+     */
+    @ModifyReturnValue(method = "findRespawnAndUseSpawnBlock", at = @At("RETURN"))
+    private static Optional<ServerPlayer.RespawnPosAngle> cancelIfInShipyard(
+        final Optional<ServerPlayer.RespawnPosAngle> respawn, @Local(argsOnly = true) final ServerLevel serverLevel) {
+
+        if (respawn.isEmpty()) return respawn;
+
+        final Vec3 pos = respawn.get().position();
+        if (VSGameUtilsKt.isBlockInShipyard(serverLevel, pos) && VSGameUtilsKt.getShipManagingPos(serverLevel, pos) == null) {
+            return Optional.empty();
+        }
+        return respawn;
+    }
 }

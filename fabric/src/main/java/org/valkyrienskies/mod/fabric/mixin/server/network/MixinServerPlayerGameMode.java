@@ -1,46 +1,35 @@
 package org.valkyrienskies.mod.fabric.mixin.server.network;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3d;
-import org.spongepowered.asm.mixin.Final;
+import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
-import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.config.VSGameConfig;
-import org.valkyrienskies.mod.common.util.VectorConversionsMCKt;
 
 @Mixin(ServerPlayerGameMode.class)
 public class MixinServerPlayerGameMode {
 
-    @Final
-    @Shadow
-    protected ServerPlayer player;
-
-    @Shadow
-    protected ServerLevel level;
-
     /**
      * Includes ships in server-side distance check when player breaks a block.
      */
-    @Redirect(
+    @WrapOperation(
         method = "handleBlockBreakAction",
         at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/world/phys/Vec3;distanceToSqr(Lnet/minecraft/world/phys/Vec3;)D")
+            target = "Lnet/minecraft/server/level/ServerPlayer;isWithinBlockInteractionRange(Lnet/minecraft/core/BlockPos;D)Z")
     )
-    public double handleBlockBreakAction(final Vec3 instance, final Vec3 vec3) {
-        final BlockPos pos = BlockPos.containing(vec3.subtract(0.5, 0.5, 0.5));
+    public boolean handleBlockBreakAction(final ServerPlayer player, final BlockPos pos, final double buffer,
+        final Operation<Boolean> original) {
+
         if (VSGameConfig.SERVER.getEnableInteractDistanceChecks()) {
-            final Vector3d blockCenter = VectorConversionsMCKt.toJOMLD(pos).add(0.5, 0.5, 0.5);
-            return VSGameUtilsKt.getWorldCoordinates(level, pos, blockCenter)
-                .distanceSquared(player.getX(), player.getY() + 1.5, player.getZ());
+            // Ships are included by distance_replace.MixinPlayer
+            return original.call(player, pos, buffer);
         } else {
-            return instance.distanceToSqr(vec3);
+            final double maxRange = player.blockInteractionRange() + buffer;
+            return new AABB(pos).distanceToSqr(player.getEyePosition()) < maxRange * maxRange;
         }
     }
 }

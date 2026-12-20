@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -29,8 +30,8 @@ public abstract class MixinGameEventDispatcher {
     abstract void handleGameEventMessagesInQueue(List<GameEvent.ListenerInfo> list);
 
     @WrapMethod(method = "post")
-    private void visitShipListeners(GameEvent gameEvent, Vec3 vec3, GameEvent.Context context, Operation original) {
-        int i = gameEvent.getNotificationRadius();
+    private void visitShipListeners(Holder<GameEvent> gameEvent, Vec3 vec3, GameEvent.Context context, Operation original) {
+        int i = gameEvent.value().notificationRadius();
 
         // Treat on-ship events as in-world events.
         Ship sourceShip = VSGameUtilsKt.getShipManagingPos(level, vec3);

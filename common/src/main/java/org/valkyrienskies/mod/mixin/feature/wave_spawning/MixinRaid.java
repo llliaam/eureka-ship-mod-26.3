@@ -5,7 +5,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.raid.Raid;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,33 +18,29 @@ public abstract class MixinRaid {
     @Shadow
     protected abstract void setCenter(BlockPos blockPos);
 
-    @Shadow
-    @Final
-    private ServerLevel level;
-
-    @WrapOperation(method = "getValidSpawnPos", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/raid/Raid;findRandomSpawnPos(II)Lnet/minecraft/core/BlockPos;"))
-    private BlockPos onFindRandomSpawnPos(Raid instance, int i, int j, Operation<BlockPos> original) {
+    @WrapOperation(method = "getValidSpawnPos", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/raid/Raid;findRandomSpawnPos(Lnet/minecraft/server/level/ServerLevel;I)Lnet/minecraft/core/BlockPos;"))
+    private BlockPos onFindRandomSpawnPos(Raid instance, ServerLevel level, int maxTries, Operation<BlockPos> original) {
         BlockPos originalCenter = this.getCenter();
-        this.setCenter(BlockPos.containing(VSGameUtilsKt.toWorldCoordinates(this.level, originalCenter)));
-        BlockPos result = original.call(instance, i, j);
+        this.setCenter(BlockPos.containing(VSGameUtilsKt.toWorldCoordinates(level, originalCenter)));
+        BlockPos result = original.call(instance, level, maxTries);
         this.setCenter(originalCenter);
         if (result != null) {
             return result;
         } else {
-            return original.call(instance, i, j);
+            return original.call(instance, level, maxTries);
         }
     }
 
-    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/raid/Raid;findRandomSpawnPos(II)Lnet/minecraft/core/BlockPos;"))
-    private BlockPos onFindRandomSpawnPos2(Raid instance, int i, int j, Operation<BlockPos> original) {
+    @WrapOperation(method = "lambda$tick$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/raid/Raid;findRandomSpawnPos(Lnet/minecraft/server/level/ServerLevel;I)Lnet/minecraft/core/BlockPos;"))
+    private BlockPos onFindRandomSpawnPos2(Raid instance, ServerLevel level, int maxTries, Operation<BlockPos> original) {
         BlockPos originalCenter = this.getCenter();
-        this.setCenter(BlockPos.containing(VSGameUtilsKt.toWorldCoordinates(this.level, originalCenter)));
-        BlockPos result = original.call(instance, i, j);
+        this.setCenter(BlockPos.containing(VSGameUtilsKt.toWorldCoordinates(level, originalCenter)));
+        BlockPos result = original.call(instance, level, maxTries);
         this.setCenter(originalCenter);
         if (result != null) {
             return result;
         } else {
-            return original.call(instance, i, j);
+            return original.call(instance, level, maxTries);
         }
     }
 }

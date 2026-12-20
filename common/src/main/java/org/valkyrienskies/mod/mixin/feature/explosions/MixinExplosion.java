@@ -2,18 +2,19 @@ package org.valkyrienskies.mod.mixin.feature.explosions;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import java.util.Collections;
+import com.llamalad7.mixinextras.sugar.Local;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.ServerExplosion;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult.Type;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.spongepowered.asm.mixin.Final;
@@ -23,7 +24,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.valkyrienskies.core.api.ships.LoadedServerShip;
 import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.core.impl.config.VSCoreConfig;
@@ -33,42 +34,33 @@ import org.valkyrienskies.mod.common.config.VSGameConfig;
 import org.valkyrienskies.mod.common.util.GameToPhysicsAdapter;
 import org.valkyrienskies.mod.common.util.VectorConversionsMCKt;
 
-@Mixin(Explosion.class)
+@Mixin(ServerExplosion.class)
 public abstract class MixinExplosion {
 
     @Shadow
     @Final
-    private Level level;
-    @Shadow
-    @Final
-    @Mutable
-    private double x;
+    private ServerLevel level;
 
     @Shadow
     @Final
     @Mutable
-    private double y;
+    private Vec3 center;
+
     @Shadow
     @Final
-    @Mutable
-    private double z;
-    @Shadow
-    @Final
-    @Mutable
     private float radius;
-    @Unique
-    private boolean isModifyingExplosion = false;
 
     @Shadow
-    public abstract void explode();
+    @Final
+    private Entity source;
+
+    @Shadow
+    protected abstract List<BlockPos> calculateExplodedPositions();
 
     @Unique
     private void doExplodeForce() {
-        if (this.level.isClientSide) {
-            return;
-        }
         // Custom forces
-        final Vector3d originPos = new Vector3d(this.x, this.y, this.z);
+        final Vector3d originPos = VectorConversionsMCKt.toJOML(this.center);
         final BlockPos explodePos = BlockPos.containing(originPos.x(), originPos.y(), originPos.z());
         final int radius = (int) Math.ceil(this.radius);
         for (int x = radius; x >= -radius; x--) {
@@ -78,10 +70,10 @@ public abstract class MixinExplosion {
                         new ClipContext(Vec3.atCenterOf(explodePos),
                             Vec3.atCenterOf(explodePos.offset(x, y, z)),
                             ClipContext.Block.COLLIDER,
-                            ClipContext.Fluid.NONE, null));
+                            ClipContext.Fluid.NONE, CollisionContext.empty()));
                     if (result.getType() == Type.BLOCK) {
                         final BlockPos blockPos = result.getBlockPos();
-                        final LoadedServerShip ship = VSGameUtilsKt.getLoadedShipManagingPos((ServerLevel) this.level, blockPos);
+                        final LoadedServerShip ship = VSGameUtilsKt.getLoadedShipManagingPos(this.level, blockPos);
                         if (ship != null) {
                             final Vector3d forceVector =
                                 VectorConversionsMCKt.toJOML(
@@ -119,31 +111,31 @@ public abstract class MixinExplosion {
         }
     }
 
-    @Inject(at = @At("TAIL"), method = "explode")
-    private void afterExplode(final CallbackInfo ci) {
-        if (isModifyingExplosion) {
-            doExplodeForce();
-            return;
-        }
+    /**
+     * Blow up the blocks of nearby ships as well. This has to run before any block is destroyed, because 1.20.1
+     * only destroyed blocks in finalizeExplosion, after the forces were calculated.
+     */
+    @Inject(
+        method = "explode",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/world/level/ServerExplosion;hurtEntities()V",
+            shift = At.Shift.AFTER
+        )
+    )
+    private void explodeNearbyShips(final CallbackInfoReturnable<Integer> cir, @Local final List<BlockPos> toBlow) {
+        final Vec3 origCenter = this.center;
 
-        isModifyingExplosion = true;
+        VSGameUtilsKt.transformToNearbyShipsAndWorld(this.level, origCenter.x, origCenter.y, origCenter.z, this.radius,
+            (x, y, z) -> {
+                this.center = new Vec3(x, y, z);
+                this.level.gameEvent(this.source, GameEvent.EXPLODE, this.center);
+                toBlow.addAll(this.calculateExplodedPositions());
+                // Entities are not hurt again, getEntities already gives shipyard entities
+                doExplodeForce();
+            });
 
-        final double origX = this.x;
-        final double origY = this.y;
-        final double origZ = this.z;
-
-        VSGameUtilsKt.transformToNearbyShipsAndWorld(this.level, this.x, this.y, this.z, this.radius, (x, y, z) -> {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.explode();
-        });
-
-        this.x = origX;
-        this.y = origY;
-        this.z = origZ;
-
-        isModifyingExplosion = false;
+        this.center = origCenter;
     }
 
     @WrapOperation(
@@ -168,23 +160,4 @@ public abstract class MixinExplosion {
         }
         return operation.call(from, to, blockClip, fluidClip, source);
     }
-
-    // Don't raytrace the shipyard
-    // getEntities already gives shipyard entities
-    @WrapOperation(
-        method = "explode",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"
-        )
-    )
-    private List<Entity> noRayTrace(final Level instance, final Entity entity, final AABB aabb,
-        final Operation<List<Entity>> getEntities) {
-        if (isModifyingExplosion) {
-            return Collections.emptyList();
-        } else {
-            return getEntities.call(instance, entity, aabb);
-        }
-    }
-
 }

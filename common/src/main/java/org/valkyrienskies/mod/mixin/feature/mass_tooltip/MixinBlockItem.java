@@ -1,13 +1,14 @@
 package org.valkyrienskies.mod.mixin.feature.mass_tooltip;
 
-import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.item.component.TooltipDisplay;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,19 +19,23 @@ import org.valkyrienskies.mod.common.config.VSGameConfig;
 import org.valkyrienskies.mod.mixinducks.feature.mass_tooltip.MassTooltipVisibility;
 import oshi.util.tuples.Pair;
 
-@Mixin(BlockItem.class)
+// BlockItem does not override appendHoverText anymore, so this has to go through Item
+@Mixin(Item.class)
 public class MixinBlockItem {
     @Inject(method = "appendHoverText", at = @At("HEAD"))
-    private void ValkyrienSkies$addMassToTooltip(final ItemStack itemStack, final Level level,
-        final List<Component> list, final TooltipFlag tooltipFlag, final CallbackInfo ci) {
+    private void ValkyrienSkies$addMassToTooltip(final ItemStack itemStack, final Item.TooltipContext context,
+        final TooltipDisplay display, final Consumer<Component> builder, final TooltipFlag tooltipFlag,
+        final CallbackInfo ci) {
+        if (!(itemStack.getItem() instanceof final BlockItem item)) {
+            return;
+        }
         final MassTooltipVisibility visibility = VSGameConfig.CLIENT.getTooltip().getMassTooltipVisibility();
         if (visibility.isVisible(tooltipFlag)) {
             try {
-                final BlockItem item = (BlockItem) itemStack.getItem();
                 final Double mass =
                     Objects.requireNonNull(BlockStateInfo.INSTANCE.get(item.getBlock().defaultBlockState()))
                         .getFirst();
-                list.add(Component.translatable("tooltip.valkyrienskies.mass")
+                builder.accept(Component.translatable("tooltip.valkyrienskies.mass")
                     .append(VSGameConfig.CLIENT.getTooltip().getUseImperialUnits() ?
                         getImperialText(mass) : ": " + mass + "kg").withStyle(ChatFormatting.DARK_GRAY));
             } catch (final Exception ignored) {

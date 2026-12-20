@@ -111,7 +111,7 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
                     }
                 }
 
-                vs$setInSealedArea(isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide));
+                vs$setInSealedArea(isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide()));
             }
         }
     }
@@ -120,7 +120,7 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
         method = "updateFluidOnEyes"
     )
     private void onFluidOnEyes(Operation<Void> original) {
-        if (vs$isInSealedArea() && ValkyrienSkies.isConnectivityEnabled(level.isClientSide)) {
+        if (vs$isInSealedArea() && ValkyrienSkies.isConnectivityEnabled(level.isClientSide())) {
             this.wasEyeInWater = false;
             this.fluidOnEyes.clear();
             return;
@@ -130,7 +130,7 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
 
     @WrapMethod(method = "updateSwimming")
     private void onUpdateSwimming(Operation<Void> original) {
-        if (vs$isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide)) {
+        if (vs$isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide())) {
             this.wasTouchingWater = false;
             this.setSwimming(false);
             return;
@@ -144,7 +144,7 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
         cancellable = true
     )
     private void onUpdateInWaterStateAndDoWaterCurrentPushing(CallbackInfo ci) {
-        if (vs$isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide)) {
+        if (vs$isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide())) {
             this.wasTouchingWater = false;
             ci.cancel();
         }
@@ -152,7 +152,7 @@ public abstract class MixinEntity implements IEntityDraggingInformationProvider 
 
     @WrapMethod(method = "isInBubbleColumn")
     private boolean onIsInBubbleColumn(Operation<Boolean> original) {
-        if (vs$isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide)) return false;
+        if (vs$isInSealedArea && ValkyrienSkies.isConnectivityEnabled(level.isClientSide())) return false;
         return original.call();
     }
 

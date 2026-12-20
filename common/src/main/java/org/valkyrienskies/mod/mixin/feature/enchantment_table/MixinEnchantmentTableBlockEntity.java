@@ -31,13 +31,13 @@ public class MixinEnchantmentTableBlockEntity extends BlockEntity {
 
     @ModifyVariable(method = "bookAnimationTick", at = @At("STORE"), ordinal = 0)
     private static double worldX(double x, @Local Player player, @Local(argsOnly = true) BlockPos blockPos) {
-        Vec3 worldPos = VSGameUtilsKt.toWorldCoordinates(player.level(), blockPos.getCenter());
+        Vec3 worldPos = VSGameUtilsKt.toWorldCoordinates(player.level(), Vec3.atCenterOf(blockPos));
         return player.getX() - worldPos.x;
     }
 
     @ModifyVariable(method = "bookAnimationTick", at = @At("STORE"), ordinal = 1)
     private static double worldZ(double x, @Local Player player, @Local(argsOnly = true) BlockPos blockPos) {
-        Vec3 worldPos = VSGameUtilsKt.toWorldCoordinates(player.level(), blockPos.getCenter());
+        Vec3 worldPos = VSGameUtilsKt.toWorldCoordinates(player.level(), Vec3.atCenterOf(blockPos));
         return player.getZ() - worldPos.z;
     }
 
