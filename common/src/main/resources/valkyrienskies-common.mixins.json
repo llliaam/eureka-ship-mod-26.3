@@ -133,6 +133,7 @@
     "accessors.client.render.SectionOcclusionGraphAccessor",
     "accessors.client.render.LevelExtractorAccessor",
     "accessors.client.render.SectionDirtyStateAccessor",
+    "accessors.client.render.EntityRendererAccessor",
     "accessors.client.world.ClientChunkCacheStorageAccessor",
     "client.MixinCamera",
     "client.MixinMinecraft",
@@ -144,6 +145,7 @@
     "client.renderer.MixinGameRenderer",
     "client.renderer.MixinLevelRenderer",
     "client.renderer.MixinLevelExtractor",
+    "client.renderer.MixinEntityRenderState",
     "client.world.MixinClientChunkCache",
     "client.world.MixinClientLevel",
     "feature.block_tint.MixinClientLevel",
@@ -154,7 +156,6 @@
     "feature.fluid_camera_fix.MixinCamera",
     "feature.huge_bounding_box_fix.MixinPlayer",
     "feature.render_blockentity_distance_check.MixinBlockEntityRenderDispatcher",
-    "feature.render_leashes.MixinMobRenderer",
     "feature.render_pathfinding.MixinDebugRenderer",
     "feature.render_ship_debug_bb.MixinDebugRenderer",
     "feature.seamless_copy.MixinClientPacketListener",
@@ -179,7 +180,8 @@
     "realms.MixinRealmsConnect",
     "feature.world_border.MixinClientLevel",
     "feature.world_weather.MixinClientLevel",
-    "feature.world_weather.MixinWeatherEffectRenderer"
+    "feature.world_weather.MixinWeatherEffectRenderer",
+    "feature.render_leashes.MixinEntityRenderer"
   ],
   "injectors": {
     "defaultRequire": 1
