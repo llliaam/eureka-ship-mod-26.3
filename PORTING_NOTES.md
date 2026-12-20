@@ -155,3 +155,10 @@ liam and the other players use Sodium and Iris on the client. So the Sodium ship
 - Every VS2 mixin target was force-loaded once in the dev client (vanilla and with Sodium 0.9.2) with no apply errors. Fixed on the way:
   - `Entity.calculateViewVector`/`calculateUpVector` are static in 26.3. The ship rotation is applied at the same call sites that called them in 1.20.1 (`getViewVector`, `getLookAngle`, `getHandHoldingItemAngle`, `getUpVector`), checked against the 1.20.1 bytecode. New 26.3 callers (`getHeadLookAngle`, `Item`, `LivingEntity`, nautilus) are not wrapped, same as 1.20.1 where they did not exist or did their own math.
   - `ConduitBlockEntity.updateDestroyTarget`, `PlayerList.placeNewPlayer`, `LandRandomPos.generateRandomPosTowardDirection`: handler arguments updated to the 26.3 signatures.
+- `ClipContext(Vec3, Vec3, Block, Fluid, Entity)` now delegates to `this(..., CollisionContext.of(entity))`, so the Fabric explosion `ClipContextMixin` handler is static (it runs before the object exists). Same behaviour.
+
+## First in-game test (dev client, singleplayer), 2026-12-21
+Automated with a temporary dev-only driver (not committed): create a world, assemble a 5x5 plank ship with glass, chest, torch and water in the air, log server and client ship positions, save and quit, reopen.
+- Vanilla renderer: ship assembles, falls with physics, lands on terrain (server and client positions agree), renders with block entity (chest) and water. After reopening, the ship is still there at the same spot and loads on the client.
+- With Sodium 0.9.2: same results, ship renders through the Sodium path.
+- Note (unchanged vs-core behaviour, not a port issue): ships only load on a client within vs-core's ship load range of the player; a ship ~130 blocks away loaded once the player came closer.

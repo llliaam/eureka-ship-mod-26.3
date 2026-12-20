@@ -18,7 +18,8 @@ public class ClipContextMixin {
             value = "INVOKE",
             target = "Lnet/minecraft/world/phys/shapes/CollisionContext;of(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/shapes/CollisionContext;"
         ))
-    public CollisionContext collisionContextRedirect(final Entity entity, final Operation<CollisionContext> operation) {
+    // 26.3: the call is now an argument of this(...), before the object exists, so the handler must be static
+    private static CollisionContext collisionContextRedirect(final Entity entity, final Operation<CollisionContext> operation) {
         if (entity == null) {
             return CollisionContext.empty();
         }
