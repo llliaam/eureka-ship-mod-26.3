@@ -1,0 +1,54 @@
+# Porting notes: VS2 + Eureka, Minecraft 1.20.1 -> 26.3 (Fabric)
+
+## Layout
+
+The workspace root is the VS2 clone itself. Eureka is cloned into `Eureka/` (own repository,
+ignored through `.git/info/exclude`). Both use a local branch `port/26.3`. Nothing is pushed.
+
+## Source commits
+
+| Mod | Release | Commit | vs-core |
+|---|---|---|---|
+| VS2 | `release/2.4.11` | `9a09dd2609d482948f261a02c8103c1ba44ba5c1` | `1.1.0+cf208d8b56` |
+| Eureka | `release/1.7.0` | `1eb5bc110edc764d9d45a46ed7c542b103008066` | `1.1.0+1d4a7373e9` (compile only) |
+
+Checked 2026-12-20: no official 26.x branch or tag in either repository. Newest is `1.21.1/main`, used only as an API reference.
+
+## vs-core
+
+`api`, `impl`, `util`, `internal` at `1.1.0+cf208d8b56` all resolve (HTTP 200) from https://maven.valkyrienskies.org.
+
+## Target toolchain (official sources, 2026-12-20)
+
+| Component | Version |
+|---|---|
+| Minecraft | 26.3 |
+| Java | 25 (installed: 25.0.3) |
+| Gradle | 9.9.4 |
+| Fabric Loom (`net.fabricmc.fabric-loom`) | 1.20.2 |
+| Fabric Loader | 0.20.1 |
+| Fabric API | 0.170.0+26.3 |
+| Fabric Language Kotlin | 1.14.4+kotlin.2.5.0 |
+| Forge Config API Port | 26.3.1 |
+
+## Baseline 1.20.1 build
+
+Run with the cached Gradle 8.12 on JDK 21, because no JDK 17 is installed and the wrapper's Gradle 8.3 cannot run on JDK 21.
+Sources and build files are untouched. Result: pending.
+
+## Decisions
+
+- Base is the official VS2 2.4.11, not the 2.4.12 dev commit (default, awaiting confirmation).
+- Mod-compat mixins are left out until the list of server mods is known (default, awaiting confirmation).
+
+## Remaining errors
+
+Static check of 2.4.11 against the 26.3 sources (by class/member name only, signatures not checked yet).
+
+Access widener: 8 of 22 entries point at missing classes: `ChunkRenderDispatcher$...` (3) and `animal/Bee$...` (5).
+
+Classes imported by non-compat code that no longer exist under that name in 26.3 include:
+- General: `ResourceLocation`, `ChunkStatus` (old package), `RelativeMovement`, `PortalInfo`, `BlockPathTypes`, `ChunkSerializer`, `DimensionDataStorage`, `CommandRuntimeException`, `BlockUtil`
+- Entities: `animal.Bee`, `npc.Villager`, `projectile.AbstractArrow`, `projectile.AbstractHurtingProjectile`
+- Rendering: `MultiBufferSource`, `ChunkRenderDispatcher`, `RenderType`, `RenderStateShard`, `BlockRenderDispatcher`, `LightTexture`, `GuiGraphics`, `VertexFormat`, `Tesselator`, `BlockAndTintGetter`
+- Network: `ClientboundCustomPayloadPacket`, `DebugPackets`
