@@ -7,13 +7,10 @@ import static org.valkyrienskies.mod.common.ValkyrienSkiesMod.getVsCore;
 import io.netty.util.collection.LongObjectHashMap;
 import io.netty.util.collection.LongObjectMap;
 import java.util.ArrayList;
-import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData.BlockEntityTagOutput;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -37,9 +34,7 @@ import org.valkyrienskies.mod.common.config.VSGameConfig;
 import org.valkyrienskies.mod.compat.SodiumCompat;
 import org.valkyrienskies.mod.compat.VSRenderer;
 import org.valkyrienskies.mod.mixin.ValkyrienCommonMixinConfigPlugin;
-import org.valkyrienskies.mod.mixin.accessors.client.multiplayer.ClientLevelAccessor;
-import org.valkyrienskies.mod.mixin.accessors.client.render.LevelRendererAccessor;
-import org.valkyrienskies.mod.mixinducks.client.render.IVSViewAreaMethods;
+import org.valkyrienskies.mod.mixinducks.client.render.LevelRendererVanillaDuck;
 import org.valkyrienskies.mod.mixinducks.client.world.ClientChunkCacheDuck;
 import org.valkyrienskies.mod.mixinducks.mod_compat.vanilla_renderer.LevelRendererDuck;
 import org.valkyrienskies.mod.util.ClientConnectivityUpdateQueue;
@@ -51,7 +46,7 @@ import org.valkyrienskies.mod.util.ClientConnectivityUpdateQueue;
 public abstract class MixinClientChunkCache implements ClientChunkCacheDuck {
     @Shadow
     @Final
-    public ClientLevel level;
+    private ClientLevel level;
 
     public LongObjectMap<LevelChunk> vs$getShipChunks() {
         return vs$shipChunks;
@@ -62,9 +57,7 @@ public abstract class MixinClientChunkCache implements ClientChunkCacheDuck {
 
     @Inject(method = "replaceWithPacketData", at = @At("HEAD"), cancellable = true)
     private void preLoadChunkFromPacket(final int x, final int z,
-        final FriendlyByteBuf buf,
-        final CompoundTag tag,
-        final Consumer<BlockEntityTagOutput> consumer,
+        final ClientboundLevelChunkPacketData chunkData,
         final CallbackInfoReturnable<LevelChunk> cir
     ) {
         if (VSGameUtilsKt.isChunkInShipyard(level, x, z)) {
@@ -72,17 +65,17 @@ public abstract class MixinClientChunkCache implements ClientChunkCacheDuck {
                 levelRenderer.vs$setNeedsFrustumUpdate();
             }
             final ChunkPos pos = new ChunkPos(x, z);
-            final long chunkPosLong = pos.toLong();
+            final long chunkPosLong = pos.pack();
             final LevelChunk oldChunk = vs$shipChunks.get(chunkPosLong);
             final LevelChunk worldChunk;
             boolean shouldForce = false;
             if (oldChunk != null) {
                 worldChunk = oldChunk;
-                oldChunk.replaceWithPacketData(buf, tag, consumer);
+                oldChunk.replaceWithPacketData(x, z, chunkData);
                 shouldForce = true;
             } else {
                 worldChunk = new LevelChunk(this.level, pos);
-                worldChunk.replaceWithPacketData(buf, tag, consumer);
+                worldChunk.replaceWithPacketData(x, z, chunkData);
                 vs$shipChunks.put(chunkPosLong, worldChunk);
             }
 
@@ -101,7 +94,7 @@ public abstract class MixinClientChunkCache implements ClientChunkCacheDuck {
                 for (int sectionY = 0; sectionY < chunkSections.length; sectionY++) {
                     final LevelChunkSection chunkSection = chunkSections[sectionY];
                     final Vector3ic chunkPos =
-                        new Vector3i(pos.x, worldChunk.getSectionYFromSectionIndex(sectionY), pos.z);
+                        new Vector3i(pos.x(), worldChunk.getSectionYFromSectionIndex(sectionY), pos.z());
 
                     if (chunkSection != null && !chunkSection.hasOnlyAir()) {
                         // Add this chunk to the ground rigid body
@@ -154,12 +147,18 @@ public abstract class MixinClientChunkCache implements ClientChunkCacheDuck {
     }
 
     @Inject(method = "drop", at = @At("HEAD"), cancellable = true)
-    public void preUnload(final int chunkX, final int chunkZ, final CallbackInfo ci) {
+    public void preUnload(final ChunkPos pos, final CallbackInfo ci) {
+        final int chunkX = pos.x();
+        final int chunkZ = pos.z();
         if (VSGameUtilsKt.isChunkInShipyard(level, chunkX, chunkZ)) {
-            LevelChunk worldChunk = vs$shipChunks.remove(ChunkPos.asLong(chunkX, chunkZ));
+            LevelChunk worldChunk = vs$shipChunks.remove(ChunkPos.pack(chunkX, chunkZ));
+            if (worldChunk == null) {
+                // Not loaded (1.20.1 would throw here)
+                ci.cancel();
+                return;
+            }
             if (ValkyrienCommonMixinConfigPlugin.getVSRenderer() != VSRenderer.SODIUM) {
-                ((IVSViewAreaMethods) ((LevelRendererAccessor) ((ClientLevelAccessor) level).getLevelRenderer()).getViewArea())
-                    .unloadChunk(chunkX, chunkZ);
+                vs$unloadRenderSections(chunkX, chunkZ);
             } else {
                 SodiumCompat.onChunkRemoved(this.level, chunkX, chunkZ);
             }
@@ -184,14 +183,24 @@ public abstract class MixinClientChunkCache implements ClientChunkCacheDuck {
 
     @Unique
     private void removeShipChunk(final int chunkX, final int chunkZ) {
-        if (vs$shipChunks.remove(ChunkPos.asLong(chunkX, chunkZ)) == null) {
+        if (vs$shipChunks.remove(ChunkPos.pack(chunkX, chunkZ)) == null) {
             return;
         }
         if (ValkyrienCommonMixinConfigPlugin.getVSRenderer() != VSRenderer.SODIUM) {
-            ((IVSViewAreaMethods) ((LevelRendererAccessor) ((ClientLevelAccessor) level).getLevelRenderer()).getViewArea())
-                .unloadChunk(chunkX, chunkZ);
+            vs$unloadRenderSections(chunkX, chunkZ);
         } else {
             SodiumCompat.onChunkRemoved(this.level, chunkX, chunkZ);
+        }
+    }
+
+    /**
+     * 1.20.1 only had to unload the ViewArea. In 26.3 the dirty flags and the visible sections of ship chunks are kept
+     * outside of it too, so the level renderer forgets all of them.
+     */
+    @Unique
+    private void vs$unloadRenderSections(final int chunkX, final int chunkZ) {
+        if (Minecraft.getInstance().levelRenderer instanceof final LevelRendererVanillaDuck levelRenderer) {
+            levelRenderer.vs$unloadShipChunk(chunkX, chunkZ);
         }
     }
 
@@ -205,7 +214,7 @@ public abstract class MixinClientChunkCache implements ClientChunkCacheDuck {
         final boolean bl,
         final CallbackInfoReturnable<LevelChunk> cir
     ) {
-        final LevelChunk shipChunk = vs$shipChunks.get(ChunkPos.asLong(chunkX, chunkZ));
+        final LevelChunk shipChunk = vs$shipChunks.get(ChunkPos.pack(chunkX, chunkZ));
         if (shipChunk != null) {
             cir.setReturnValue(shipChunk);
         }

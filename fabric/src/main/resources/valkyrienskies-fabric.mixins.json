@@ -14,7 +14,6 @@
     "feature.water_in_ships_entity.MixinEntityFluidInteraction"
   ],
   "client": [
-    "client.render.MixinLevelRenderer",
     "feature.duplicate_keybindings.KeyMappingAccessor",
     "feature.duplicate_keybindings.MixinKeyMapping"
   ],

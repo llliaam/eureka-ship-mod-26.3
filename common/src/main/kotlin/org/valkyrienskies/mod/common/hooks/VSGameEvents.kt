@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack
 import it.unimi.dsi.fastutil.objects.ObjectList
 import net.minecraft.client.renderer.LevelRenderer
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection
-import net.minecraft.client.renderer.rendertype.RenderType
+import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup
 import net.minecraft.world.level.entity.EntityAccess
 import net.minecraft.world.level.entity.EntitySection
 import org.joml.Matrix4f
@@ -45,7 +45,7 @@ object VSGameEvents {
 
     data class ShipStartRenderEvent(
         val renderer: LevelRenderer,
-        val renderType: RenderType,
+        val layerGroup: ChunkSectionLayerGroup,
         val poseStack: PoseStack,
         val camX: Double, val camY: Double, val camZ: Double,
         val projectionMatrix: Matrix4f
@@ -53,7 +53,7 @@ object VSGameEvents {
 
     data class ShipRenderEvent(
         val renderer: LevelRenderer,
-        val renderType: RenderType,
+        val layerGroup: ChunkSectionLayerGroup,
         val poseStack: PoseStack,
         val camX: Double, val camY: Double, val camZ: Double,
         val projectionMatrix: Matrix4f,

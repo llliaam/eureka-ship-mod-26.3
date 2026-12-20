@@ -111,3 +111,14 @@ Ship renderer plan for 26.3:
 ## Client mods (decision 2026-12-20)
 
 liam and the other players use Sodium and Iris on the client. So the Sodium ship rendering (`mod_compat/sodium`, `compat/SodiumCompat`, fabric `compat/sodium`) is in scope and gets ported after the vanilla renderer. Iris shaders on ships must be tested in Phase 4. `ValkyrienCommonMixinConfigPlugin` still looks for the old Sodium class `me.jellysquid.mods.sodium.client.SodiumClientMod`; this must be updated to the current Sodium package, or Sodium would be treated as vanilla.
+
+### Vanilla ship renderer: what was merged or moved (2026-12-21)
+
+- `ViewArea.setDirty` no longer exists. Ship dirty flags live in a new `MixinSectionUpdateTracker`; ship `RenderSection`s are created by `MixinViewAreaVanilla` when a ship section becomes visible.
+- `optifine_vanilla.MixinLevelRenderer` removed: its F3+A hook is covered by the tracker creating missing ship dirty states as dirty, and its block entity transform moved to `client.renderer.MixinLevelRenderer`.
+- `fix_render_chunk_sorting.MixinRenderChunk` split: distance to camera is now `vanilla_renderer.MixinSectionTask` (worker threads, ship stored on the section), `hasAllNeighbors` is in `MixinSectionUpdateTracker`.
+- Block damage (fabric `client.render.MixinLevelRenderer`), hit outline (`client.renderer` + `hit_outline`) and block entities are one wrap of `PoseStack.translate` in `submitBlockEntities`, `submitBlockDestroyAnimation`, `submitTransientBlocks` and `submitBlockOutline`. The breaking texture no longer needs its own vertex consumer because 26.3 builds it from the pose.
+- `isInShipyardBorder` and the block damage distance constant moved to `client.renderer.MixinLevelExtractor`.
+- Mounted ship frustum update: 1.20.1 replaced vanilla's flag while mounted (so updates vanilla asked for were lost). The port ORs both. This is a deliberate small fix, not a gameplay change.
+- `VSGameEvents.ShipStartRenderEvent` / `ShipRenderEvent`: `renderType` became `layerGroup: ChunkSectionLayerGroup` because 26.3 draws terrain per layer group. Eureka does not use these events.
+- Sodium calls in `MixinClientChunkCache` are kept and do not compile until the Sodium compat is ported (next step after the rest of the client).

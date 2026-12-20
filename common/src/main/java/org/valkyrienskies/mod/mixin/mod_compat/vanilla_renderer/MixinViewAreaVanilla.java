@@ -3,17 +3,17 @@ package org.valkyrienskies.mod.mixin.mod_compat.vanilla_renderer;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap.Entry;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SectionOcclusionGraph;
 import net.minecraft.client.renderer.ViewArea;
-import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
-import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher.RenderChunk;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher.RenderSection;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
-import org.spongepowered.asm.mixin.Final;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,6 +24,7 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.config.ShipRenderer;
 import org.valkyrienskies.mod.common.config.ShipRendererKt;
 import org.valkyrienskies.mod.mixinducks.client.render.IVSViewAreaMethods;
+import org.valkyrienskies.mod.mixinducks.client.render.RenderSectionDuck;
 
 /**
  * The purpose of this mixin is to allow {@link ViewArea} to render ship chunks.
@@ -31,117 +32,108 @@ import org.valkyrienskies.mod.mixinducks.client.render.IVSViewAreaMethods;
 @Mixin(ViewArea.class)
 public class MixinViewAreaVanilla implements IVSViewAreaMethods {
 
-    @Shadow
-    @Final
-    protected Level level;
-
-    @Shadow
-    protected int chunkGridSizeY;
-
-    // Maps chunk position to an array of BuiltChunk, indexed by the y value.
+    // Maps chunk position to an array of RenderSection, indexed by section Y - min section Y.
     @Unique
-    private final Long2ObjectMap<ChunkRenderDispatcher.RenderChunk[]> vs$shipRenderChunks =
-        new Long2ObjectOpenHashMap<>();
-    // This creates render chunks
+    private final Long2ObjectMap<RenderSection[]> vs$shipRenderSections = new Long2ObjectOpenHashMap<>();
+    // This creates render sections
     @Unique
-    private ChunkRenderDispatcher vs$chunkBuilder;
+    private SectionRenderDispatcher vs$sectionRenderDispatcher;
+    @Unique
+    private int vs$minSectionY;
+    @Unique
+    private int vs$sectionCount;
 
     /**
-     * This mixin stores the [chunkBuilder] object from the constructor. It is used to create new render chunks.
+     * This mixin stores the [sectionRenderDispatcher] object from the constructor. It is used to create new render
+     * sections.
      */
     @Inject(method = "<init>", at = @At("TAIL"))
-    private void postInit(final ChunkRenderDispatcher chunkBuilder, final Level world, final int viewDistance,
-        final LevelRenderer worldRenderer, final CallbackInfo callbackInfo) {
-
-        this.vs$chunkBuilder = chunkBuilder;
+    private void postInit(final SectionRenderDispatcher sectionRenderDispatcher, final int minY, final int maxY,
+        final int minSectionY, final int maxSectionY, final int renderDistance,
+        final SectionOcclusionGraph sectionOcclusionGraph, final CallbackInfo callbackInfo) {
+        this.vs$sectionRenderDispatcher = sectionRenderDispatcher;
+        this.vs$minSectionY = minSectionY;
+        this.vs$sectionCount = maxSectionY - minSectionY + 1;
     }
 
     /**
-     * This mixin creates render chunks for ship chunks.
+     * 1.20.1 created ship render chunks in setDirty. In 26.3 dirty flags are kept elsewhere, so the sections are
+     * created here when a visible ship section is added.
+     *
+     * <p>Ship sections get index -1, so the section occlusion graph (which only knows the sections around the camera)
+     * ignores them.
      */
-    @Inject(method = "setDirty", at = @At("HEAD"), cancellable = true)
-    private void preScheduleRebuild(final int x, final int y, final int z, final boolean important,
-        final CallbackInfo callbackInfo) {
-
-        final int yIndex = y - level.getMinSection();
-
-        if (yIndex < 0 || yIndex >= chunkGridSizeY) {
-            return; // Weird, but just ignore it
+    @Override
+    public RenderSection vs$getOrCreateShipSection(final int sectionX, final int sectionY, final int sectionZ,
+        final ClientShip ship) {
+        final int yIndex = sectionY - vs$minSectionY;
+        if (yIndex < 0 || yIndex >= vs$sectionCount) {
+            return null; // Weird, but just ignore it
         }
+        final RenderSection[] sections = vs$shipRenderSections.computeIfAbsent(ChunkPos.pack(sectionX, sectionZ),
+            k -> new RenderSection[vs$sectionCount]);
+        if (sections[yIndex] == null) {
+            sections[yIndex] = vs$sectionRenderDispatcher.new RenderSection(-1,
+                SectionPos.asLong(sectionX, sectionY, sectionZ));
+        }
+        ((RenderSectionDuck) sections[yIndex]).vs$setShip(ship);
+        return sections[yIndex];
+    }
 
-        var ship = (ClientShip) VSGameUtilsKt.getShipManagingPos(level, x, z);
+    @Unique
+    private void vs$getShipSection(final int sectionX, final int sectionY, final int sectionZ,
+        final CallbackInfoReturnable<RenderSection> cir) {
+        final ClientLevel level = Minecraft.getInstance().level;
+        final ClientShip ship = (ClientShip) VSGameUtilsKt.getShipManagingPos(level, sectionX, sectionZ);
         if (ship != null && ShipRendererKt.getShipRenderer(ship) == ShipRenderer.VANILLA) {
-            final long chunkPosAsLong = ChunkPos.asLong(x, z);
-            final ChunkRenderDispatcher.RenderChunk[] renderChunksArray =
-                vs$shipRenderChunks.computeIfAbsent(chunkPosAsLong,
-                    k -> new ChunkRenderDispatcher.RenderChunk[chunkGridSizeY]);
-
-            if (renderChunksArray[yIndex] == null) {
-                final ChunkRenderDispatcher.RenderChunk builtChunk =
-                    vs$chunkBuilder.new RenderChunk(0, x << 4, y << 4, z << 4);
-                renderChunksArray[yIndex] = builtChunk;
+            final int yIndex = sectionY - vs$minSectionY;
+            final RenderSection[] sections = vs$shipRenderSections.get(ChunkPos.pack(sectionX, sectionZ));
+            if (sections == null || yIndex < 0 || yIndex >= vs$sectionCount) {
+                cir.setReturnValue(null);
+            } else {
+                cir.setReturnValue(sections[yIndex]);
             }
-
-            renderChunksArray[yIndex].setDirty(important);
-
-            callbackInfo.cancel();
         }
     }
 
     /**
-     * This mixin allows {@link ViewArea} to return the render chunks for ships.
+     * This mixin allows {@link ViewArea} to return the render sections for ships.
      */
-    @Inject(method = "getRenderChunkAt", at = @At("HEAD"), cancellable = true)
-    private void preGetRenderedChunk(final BlockPos pos,
-        final CallbackInfoReturnable<ChunkRenderDispatcher.RenderChunk> callbackInfoReturnable) {
-        final int chunkX = Mth.floorDiv(pos.getX(), 16);
-        final int chunkY = Mth.floorDiv(pos.getY() - level.getMinBuildHeight(), 16);
-        final int chunkZ = Mth.floorDiv(pos.getZ(), 16);
+    @Inject(method = "getRenderSectionAt", at = @At("HEAD"), cancellable = true)
+    private void preGetRenderSectionAt(final BlockPos pos, final CallbackInfoReturnable<RenderSection> cir) {
+        vs$getShipSection(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getY()),
+            SectionPos.blockToSectionCoord(pos.getZ()), cir);
+    }
 
-        if (chunkY < 0 || chunkY >= chunkGridSizeY) {
-            return; // Weird, but ignore it
-        }
-
-        var ship = (ClientShip) VSGameUtilsKt.getShipManagingPos(level, chunkX, chunkZ);
-        if (ship != null && ShipRendererKt.getShipRenderer(ship) == ShipRenderer.VANILLA) {
-            final long chunkPosAsLong = ChunkPos.asLong(chunkX, chunkZ);
-            final ChunkRenderDispatcher.RenderChunk[] renderChunksArray = vs$shipRenderChunks.get(chunkPosAsLong);
-            if (renderChunksArray == null) {
-                callbackInfoReturnable.setReturnValue(null);
-                return;
-            }
-            final ChunkRenderDispatcher.RenderChunk renderChunk = renderChunksArray[chunkY];
-            callbackInfoReturnable.setReturnValue(renderChunk);
-        }
+    @Inject(method = "getRenderSection", at = @At("HEAD"), cancellable = true)
+    private void preGetRenderSection(final long sectionNode, final CallbackInfoReturnable<RenderSection> cir) {
+        vs$getShipSection(SectionPos.x(sectionNode), SectionPos.y(sectionNode), SectionPos.z(sectionNode), cir);
     }
 
     @Override
     public void unloadChunk(final int chunkX, final int chunkZ) {
-        if (VSGameUtilsKt.isChunkInShipyard(level, chunkX, chunkZ)) {
-            final ChunkRenderDispatcher.RenderChunk[] chunks =
-                vs$shipRenderChunks.remove(ChunkPos.asLong(chunkX, chunkZ));
-            if (chunks != null) {
-                for (final ChunkRenderDispatcher.RenderChunk chunk : chunks) {
-                    if (chunk != null) {
-                        chunk.releaseBuffers();
-                    }
+        final RenderSection[] sections = vs$shipRenderSections.remove(ChunkPos.pack(chunkX, chunkZ));
+        if (sections != null) {
+            for (final RenderSection section : sections) {
+                if (section != null) {
+                    section.reset();
                 }
             }
         }
     }
 
     /**
-     * Clear VS ship render chunks so that we don't leak memory
+     * Clear VS ship render sections so that we don't leak memory
      */
     @Inject(method = "releaseAllBuffers", at = @At("HEAD"))
-    private void postReleaseAllBuffers(final CallbackInfo ci) {
-        for (final Entry<RenderChunk[]> entry : vs$shipRenderChunks.long2ObjectEntrySet()) {
-            for (final ChunkRenderDispatcher.RenderChunk renderChunk : entry.getValue()) {
-                if (renderChunk != null) {
-                    renderChunk.releaseBuffers();
+    private void preReleaseAllBuffers(final CallbackInfo ci) {
+        for (final Entry<RenderSection[]> entry : vs$shipRenderSections.long2ObjectEntrySet()) {
+            for (final RenderSection section : entry.getValue()) {
+                if (section != null) {
+                    section.reset();
                 }
             }
         }
-        vs$shipRenderChunks.clear();
+        vs$shipRenderSections.clear();
     }
 }
