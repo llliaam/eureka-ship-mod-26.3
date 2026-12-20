@@ -1,5 +1,7 @@
 package org.valkyrienskies.mod.common.assembly
 
+import org.valkyrienskies.mod.util.loadFromTag
+import com.mojang.serialization.MapCodec
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ServerLevel
@@ -90,7 +92,7 @@ object ShipAssembler {
     private fun getDistinctChunksFromBlockPosSet(blocks: Set<BlockPos>): Set<ChunkPos> {
         val chunkSet = hashSetOf<ChunkPos>()
         for (blockPos in blocks) {
-            val chunkPos = ChunkPos(blockPos)
+            val chunkPos = ChunkPos.containing(blockPos)
             chunkSet.add(chunkPos)
         }
         return chunkSet
@@ -231,16 +233,20 @@ object ShipAssembler {
             for (pos in blocks) {
                 level.getBlockEntity(pos)?.let {
                     if (it is Clearable) {
-                        Clearable.tryClear(it)
+                        it.clearContent()
                     } else {
                         // Clear all NBT if it doesn't implement IClearable
-                        it.load(CompoundTag())
+                        it.loadFromTag(CompoundTag(), level.registryAccess())
                     }
                     // Without this, copycats still drop their items
                     level.removeBlockEntity(pos)
                 }
 
+                val oldState = level.getBlockState(pos)
                 level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), Block.UPDATE_CLIENTS)
+                // Vanilla skips this without UPDATE_NEIGHBORS now. It used to run on every removal, and things powered
+                // through a neighboring block rely on it.
+                if (!oldState.`is`(Blocks.BARRIER)) oldState.affectNeighborsAfterRemoval(level, pos, false)
             }
             for (pos in blocks) {
                 val block = level.getBlockState(pos)
@@ -253,7 +259,7 @@ object ShipAssembler {
 
                 level.setBlocksDirty(pos, block, AIR)
                 level.sendBlockUpdated(pos, block, AIR, flags)
-                level.blockUpdated(pos, AIR.block)
+                if (!level.isDebug) level.updateNeighborsAt(pos, AIR.block)
                 // This handles the update for neighboring blocks in worldspace
                 AIR.updateIndirectNeighbourShapes(level, pos, flags, recursionLeft - 1)
                 AIR.updateNeighbourShapes(level, pos, flags, recursionLeft)
@@ -384,10 +390,10 @@ object ShipAssembler {
     class ICopyableProcessor(
         val oldShipIdToNewShipId: Map<ShipId, ShipId>,
         val centerPositions: Map<Long, Pair<Vector3d, Vector3d>>
-    ): StructureProcessor() {
+    ): StructureProcessor {
         override fun processBlock(
             levelReader: LevelReader, oldBPos: BlockPos, newBPos: BlockPos,
-            oldStructureBlockInfo: StructureTemplate.StructureBlockInfo,
+            templateRelativePos: BlockPos,
             newStructureBlockInfo: StructureTemplate.StructureBlockInfo, structurePlaceSettings: StructurePlaceSettings
         ): StructureTemplate.StructureBlockInfo? {
             val block = newStructureBlockInfo.state.block
@@ -396,7 +402,7 @@ object ShipAssembler {
             return newStructureBlockInfo
         }
 
-        // getType is used for referencing this processor from a datapack, which we don't need
-        override fun getType(): StructureProcessorType<*>? = null
+        // codec is used for referencing this processor from a datapack, which we don't need
+        override fun codec(): MapCodec<out StructureProcessor> = MapCodec.unit(this)
     }
 }

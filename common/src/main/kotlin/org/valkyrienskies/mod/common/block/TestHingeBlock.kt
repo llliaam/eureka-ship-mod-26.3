@@ -9,7 +9,6 @@ import net.minecraft.core.Direction.UP
 import net.minecraft.core.Direction.WEST
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.context.BlockPlaceContext
@@ -73,9 +72,8 @@ object TestHingeBlock :
         return defaultBlockState().setValue(FACING, ctx.nearestLookingDirection.opposite)
     }
 
-    @Deprecated("Deprecated in Java")
     override fun getShape(
-        state: BlockState, level: BlockGetter?, pos: BlockPos?, context: CollisionContext?
+        state: BlockState, level: BlockGetter, pos: BlockPos, context: CollisionContext
     ): VoxelShape = when (state.getValue(FACING)) {
             DOWN -> DOWN_AABB
             NORTH -> NORTH_AABB
@@ -90,13 +88,11 @@ object TestHingeBlock :
         }
 
     @OptIn(GameTickOnly::class)
-    @Deprecated("Deprecated in Java")
-    override fun use(
+    override fun useWithoutItem(
         state: BlockState,
         level: Level,
         pos: BlockPos,
         player: Player,
-        hand: InteractionHand,
         blockHitResult: BlockHitResult
     ): InteractionResult {
         if (level.isClientSide) return InteractionResult.SUCCESS
@@ -192,17 +188,6 @@ object TestHingeBlock :
         return InteractionResult.CONSUME
     }
 
-    override fun onRemove(
-        blockState: BlockState, level: Level, blockPos: BlockPos, blockState2: BlockState, bl: Boolean
-    ) {
-        if (level is ServerLevel) run {
-            val be = level.getBlockEntity(blockPos) as? TestHingeBlockEntity ?: return@run
-            ValkyrienSkiesMod.getOrCreateGTPA(level.dimensionId).removeJoint(be.constraintId ?: return@run)
-        }
-
-        super.onRemove(blockState, level, blockPos, blockState2, bl)
-    }
-
     override fun newBlockEntity(blockPos: BlockPos, blockState: BlockState): TestHingeBlockEntity = TestHingeBlockEntity(blockPos, blockState)
 
     override fun onCopy(
@@ -222,15 +207,15 @@ object TestHingeBlock :
     ): CompoundTag? {
         val tag = tag ?: return null
 
-        tag.putVector3d("pos0", centerPositions[tag.getLong("shipId0")]!!.let { (old, new) -> tag.getVector3d("pos0")!!.sub(old).add(new) })
-        tag.putVector3d("pos1", centerPositions[tag.getLong("shipId1")]!!.let { (old, new) -> tag.getVector3d("pos1")!!.sub(old).add(new) })
-        tag.putLong("shipId0", oldShipIdToNewId[tag.getLong("shipId0")]!!)
-        tag.putLong("shipId1", oldShipIdToNewId[tag.getLong("shipId1")]!!)
+        tag.putVector3d("pos0", centerPositions[tag.getLongOr("shipId0", 0L)]!!.let { (old, new) -> tag.getVector3d("pos0")!!.sub(old).add(new) })
+        tag.putVector3d("pos1", centerPositions[tag.getLongOr("shipId1", 0L)]!!.let { (old, new) -> tag.getVector3d("pos1")!!.sub(old).add(new) })
+        tag.putLong("shipId0", oldShipIdToNewId[tag.getLongOr("shipId0", 0L)]!!)
+        tag.putLong("shipId1", oldShipIdToNewId[tag.getLongOr("shipId1", 0L)]!!)
 
         return tag
     }
 
-    override fun <T : BlockEntity?> getTicker(
+    override fun <T : BlockEntity> getTicker(
         level: Level,
         blockState: BlockState,
         type: BlockEntityType<T>

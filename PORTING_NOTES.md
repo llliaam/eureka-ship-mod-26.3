@@ -72,3 +72,21 @@ Classes imported by non-compat code that no longer exist under that name in 26.3
 - Entities: `animal.Bee`, `npc.Villager`, `projectile.AbstractArrow`, `projectile.AbstractHurtingProjectile`
 - Rendering: `MultiBufferSource`, `ChunkRenderDispatcher`, `RenderType`, `RenderStateShard`, `BlockRenderDispatcher`, `LightTexture`, `GuiGraphics`, `VertexFormat`, `Tesselator`, `BlockAndTintGetter`
 - Network: `ClientboundCustomPayloadPacket`, `DebugPackets`
+
+## Server mods (from liam, 2026-12-20)
+
+World generation: Tectonic, Terralith, Terralith: ReStoned (26.2 only), Stream Reflowing, Moog's structure mods. Gameplay: Simple Voice Chat, Olafs Relatively Placed Blocks, Waystones, Trade Cycling, Traveler's Backpack. Performance: Lithium, C2ME, Krypton, FerriteCore, ServerCore, Chunky.
+
+- None of them needs a VS2 compat mixin that was left out of the build.
+- C2ME: upstream commit `55992420` moved the empty shipyard chunk logic from `ChunkMap.readChunk` to the chunk generators to fix C2ME. Keep it there.
+- Lithium: `lithium:options` in `fabric.mod.json` turns off `mixin.ai.poi`. Check that the option still exists in the 26.3 version.
+- Test order: VS2 and Eureka alone, then C2ME and Lithium, then Krypton and ServerCore, then the rest.
+- Books of Dragon (1.21.1) is separate, later work.
+
+## Blocks, entities and assembly (compiles, not tested in game)
+
+- `AbstractHurtingProjectile` has no acceleration vector any more, only a length along the movement. Moving a fireball on or off a ship scales that length; the direction follows the rotated movement.
+- Assembly and relocation call `affectNeighborsAfterRemoval` explicitly, because vanilla now skips it without `UPDATE_NEIGHBORS` and 1.20.1 always ran it.
+- `VSPhysicsEntity` also overrides `teleportSetPosition`, since teleport commands and portals no longer go through `moveTo`/`snapTo`.
+- `VSEntityHandler.applyRenderTransform` takes the entity render state. `MixinEntityRenderDispatcher` has to hand over the entity from the extract step.
+- `PacketEntityShipMotion` uses vanilla interpolation lengths instead of a fixed 3 steps for non-living entities.

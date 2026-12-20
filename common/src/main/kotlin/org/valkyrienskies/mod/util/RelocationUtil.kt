@@ -35,7 +35,7 @@ fun relocateBlock(
 	val level = toChunk.level
 	
     val tag = entity?.let {
-        val tag = it.saveWithFullMetadata()
+        val tag = it.saveWithFullMetadata(level.registryAccess())
         tag.putInt("x", to.x)
         tag.putInt("y", to.y)
         tag.putInt("z", to.z)
@@ -44,14 +44,15 @@ fun relocateBlock(
         if (it is Clearable) {
 			val blockEntity = it as BlockEntity
 			val emptyTag = CompoundTag()
-            blockEntity.load(emptyTag)
+            blockEntity.loadFromTag(emptyTag, level.registryAccess())
 			
             //it.clearContent()
         }
 
         // so loot containers dont drop its content
         if (it is RandomizableContainerBlockEntity) {
-            it.setLootTable(null, 0)
+            it.setLootTable(null)
+            it.setLootTableSeed(0)
         }
 		level.removeBlockEntity(from)
         tag
@@ -59,8 +60,9 @@ fun relocateBlock(
 
     state = state.rotate(rotation)
 
-    fromChunk.setBlockState(from, AIR, false)
-    toChunk.setBlockState(to, state, false)
+    // UPDATE_NEIGHBORS only makes the chunk run affectNeighborsAfterRemoval, which used to happen on every removal
+    fromChunk.setBlockState(from, AIR, Block.UPDATE_NEIGHBORS)
+    toChunk.setBlockState(to, state, Block.UPDATE_NEIGHBORS)
 
     if (doUpdate) {
         updateBlock(level, from, to, state)
@@ -69,7 +71,7 @@ fun relocateBlock(
     tag?.let {
         val be = level.getBlockEntity(to)!!
 
-        be.load(it)
+        be.loadFromTag(it, level.registryAccess())
     }
 }
 
@@ -91,7 +93,7 @@ fun updateBlock(level: Level, fromPos: BlockPos, toPos: BlockPos, toState: Block
 
     level.setBlocksDirty(fromPos, toState, AIR)
     level.sendBlockUpdated(fromPos, toState, AIR, flags)
-    level.blockUpdated(fromPos, AIR.block)
+    if (!level.isDebug) level.updateNeighborsAt(fromPos, AIR.block)
     // This handles the update for neighboring blocks in worldspace
     AIR.updateIndirectNeighbourShapes(level, fromPos, flags, recursionLeft - 1)
     AIR.updateNeighbourShapes(level, fromPos, flags, recursionLeft)
@@ -101,7 +103,7 @@ fun updateBlock(level: Level, fromPos: BlockPos, toPos: BlockPos, toState: Block
 
     level.setBlocksDirty(toPos, AIR, toState)
     level.sendBlockUpdated(toPos, AIR, toState, flags)
-    level.blockUpdated(toPos, toState.block)
+    if (!level.isDebug) level.updateNeighborsAt(toPos, toState.block)
     if (!level.isClientSide && toState.hasAnalogOutputSignal()) {
         level.updateNeighbourForOutputSignal(toPos, toState.block)
     }

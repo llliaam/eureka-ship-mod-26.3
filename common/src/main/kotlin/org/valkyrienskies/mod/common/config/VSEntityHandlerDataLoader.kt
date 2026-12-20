@@ -1,6 +1,7 @@
 package org.valkyrienskies.mod.common.config
 
-import com.google.gson.Gson
+import net.minecraft.resources.FileToIdConverter
+import net.minecraft.util.ExtraCodecs
 import com.google.gson.JsonElement
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
@@ -10,10 +11,10 @@ import net.minecraft.util.profiling.ProfilerFiller
 import org.valkyrienskies.mod.common.entity.handling.VSEntityManager
 import org.valkyrienskies.mod.util.logger
 
-object VSEntityHandlerDataLoader : SimpleJsonResourceReloadListener(Gson(), "vs_entities") {
+object VSEntityHandlerDataLoader : SimpleJsonResourceReloadListener<JsonElement>(ExtraCodecs.JSON, FileToIdConverter.json("vs_entities")) {
 
     override fun apply(
-        list: MutableMap<Identifier, JsonElement>,
+        list: Map<Identifier, JsonElement>,
         resourceManager: ResourceManager,
         profiler: ProfilerFiller
     ) {

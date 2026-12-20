@@ -61,7 +61,8 @@ object ChunkManagement {
             }
 
             for (player in chunkUnwatchTask.playersNeedUnwatching) {
-                (player.mcPlayer as ServerPlayer).untrackChunk(chunkPos)
+                val serverPlayer = player.mcPlayer as ServerPlayer
+                serverPlayer.connection.chunkSender.dropChunk(serverPlayer, chunkPos)
             }
         }
 

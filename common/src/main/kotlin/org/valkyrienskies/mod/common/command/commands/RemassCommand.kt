@@ -30,7 +30,7 @@ object RemassCommand {
                             } else {
                                 it.source.sendFailure(
                                     translatable(
-                                        REMASSED_SHIP_FAIL_MESSAGE, ship.slug
+                                        REMASSED_SHIP_FAIL_MESSAGE, ship.slug.toString()
                                     )
                                 )
                             }

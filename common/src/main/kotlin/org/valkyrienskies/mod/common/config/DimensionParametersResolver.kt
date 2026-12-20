@@ -1,6 +1,7 @@
 package org.valkyrienskies.mod.common.config
 
-import com.google.gson.Gson
+import net.minecraft.resources.FileToIdConverter
+import net.minecraft.util.ExtraCodecs
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import net.minecraft.resources.Identifier
@@ -12,20 +13,19 @@ import org.joml.Vector3dc
 import org.valkyrienskies.mod.util.DEFAULT_WORLD_GRAVITY
 import org.valkyrienskies.mod.util.logger
 
-object DimensionParametersResolver: SimpleJsonResourceReloadListener(Gson(), "vs_dimension_parameters") {
+object DimensionParametersResolver: SimpleJsonResourceReloadListener<JsonElement>(ExtraCodecs.JSON, FileToIdConverter.json("vs_dimension_parameters")) {
 
     val logger = logger("(Valkyrien Skies) Bloon Factory").logger
     var dimensionMap: Map<String, Parameters> = hashMapOf()
 
     override fun apply(
-        objects: Map<Identifier?, JsonElement?>,
+        objects: Map<Identifier, JsonElement>,
         resourceManager: ResourceManager,
         profiler: ProfilerFiller
     ) {
         val temp = hashMapOf<String, Parameters>()
 
         objects.forEach { (key, value) ->
-            if (key == null || value == null) {return@forEach}
             try {
                 if (value.isJsonArray) {
                     value.asJsonArray.forEach { parse(it, temp) }

@@ -1,5 +1,6 @@
 package org.valkyrienskies.mod.common
 
+import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.core.BlockPos
 import net.minecraft.tags.BlockTags
 import net.minecraft.util.Mth
@@ -140,7 +141,7 @@ object CompatUtil {
             else -> ClipContext.Fluid.NONE
         }
         val hit = level.clipIncludeShips(
-            ClipContext(start, end, blockClip, fluidClip, null),
+            ClipContext(start, end, blockClip, fluidClip, CollisionContext.empty()),
             skipWorld = true
         )
         return if (hit.type == HitResult.Type.MISS) null else hit
@@ -156,7 +157,7 @@ object CompatUtil {
 
         while (true) {
             val hit = level.clipIncludeShips(
-                ClipContext(currentStart, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, null),
+                ClipContext(currentStart, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, CollisionContext.empty()),
                 skipWorld = true
             )
 

@@ -45,7 +45,7 @@ object DeleteCommand {
         if (deletedShips.sum() == 1) {
             context.source.sendSuccess(
                 {
-                    Component.translatable(DELETED_ONE_SHIP_MESSAGE, r[0].slug)
+                    Component.translatable(DELETED_ONE_SHIP_MESSAGE, r[0].slug.toString())
                 }, true
             )
         } else {

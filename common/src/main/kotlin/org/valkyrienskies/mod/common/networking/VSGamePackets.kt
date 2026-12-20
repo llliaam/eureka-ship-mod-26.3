@@ -1,5 +1,6 @@
 package org.valkyrienskies.mod.common.networking
 
+import org.valkyrienskies.mod.util.isControlledByLocalInstance
 import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.registries.BuiltInRegistries
@@ -117,7 +118,7 @@ object VSGamePackets {
                 entity.draggingInformation.lerpYawOnShip = setMotion.yRot
 
                 val previousWorldPosition = if (entity.draggingInformation.relativePositionOnShip != null) {
-                    ship.renderTransform.shipToWorld.transformPosition(Vector3d(entity.draggingInformation.relativePositionOnShip))
+                    ship.renderTransform.shipToWorld.transformPosition(Vector3d(entity.draggingInformation.relativePositionOnShip!!))
                 } else {
                     Vector3d(entity.x, entity.y, entity.z)
                 }
@@ -129,7 +130,7 @@ object VSGamePackets {
 
                 if(entity !is LivingEntity) { // EntityLerper is called only if the entity is ai-controlled. In other cases lerp is manual.
                     entity.setPos(previousWorldPosition.x, previousWorldPosition.y, previousWorldPosition.z)
-                    entity.lerpTo(worldPosition.x, worldPosition.y, worldPosition.z, Math.toDegrees(setMotion.yRot).toFloat(), Math.toDegrees(setMotion.xRot).toFloat(), 3, true)
+                    entity.moveOrInterpolateTo(worldPosition.toMinecraft(), Math.toDegrees(setMotion.yRot).toFloat(), Math.toDegrees(setMotion.xRot).toFloat())
                 }
             }
         }

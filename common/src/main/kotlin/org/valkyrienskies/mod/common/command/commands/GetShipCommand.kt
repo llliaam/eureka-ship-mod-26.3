@@ -28,7 +28,7 @@ object GetShipCommand {
                     if (ship != null) {
                         it.source.sendSuccess(
                             {
-                                translatable(GET_SHIP_SUCCESS_MESSAGE, ship.slug, ship.id)
+                                translatable(GET_SHIP_SUCCESS_MESSAGE, ship.slug.toString(), ship.id)
                             }, true
                         )
                         success = true

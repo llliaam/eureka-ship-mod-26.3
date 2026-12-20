@@ -1,9 +1,22 @@
 package org.valkyrienskies.mod.common.entity
 
+import java.nio.ByteBuffer
+import com.mojang.serialization.Codec
+import com.mojang.logging.LogUtils
+import net.minecraft.util.ProblemReporter
+import net.minecraft.server.level.ServerEntity
+import net.minecraft.world.entity.Relative
+import net.minecraft.world.entity.PositionMoveRotation
+import net.minecraft.world.entity.PositionPath
+import net.minecraft.core.PositionAndRotation
+import net.minecraft.world.entity.InterpolationHandler
+import net.minecraft.world.level.storage.TagValueOutput
+import net.minecraft.world.level.storage.TagValueInput
+import net.minecraft.world.level.storage.ValueOutput
+import net.minecraft.world.level.storage.ValueInput
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import net.minecraft.core.Rotations
-import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket
@@ -76,16 +89,34 @@ open class VSPhysicsEntity(type: EntityType<VSPhysicsEntity>, level: Level) : Mo
                 val eulerAngles = transform.shipToWorldRotation.getEulerAnglesXYZ(Vector3d())
                 this.physicsEntityData!!.transform = transform
             }
-            this.tryCheckInsideBlocks()
+            this.applyEffectsFromBlocks(this.position(), this.position())
         } else {
             tickLerp()
         }
         super.tick()
     }
 
-    override fun lerpTo(d: Double, e: Double, f: Double, g: Float, h: Float, i: Int, bl: Boolean) {
-        this.lerpPos = Vector3d(d, e, f)
-        this.lerpSteps = CLIENT_INTERP_STEPS
+    // Positions from the server go to [tickLerp], rotations are ignored
+    override fun createInterpolationHandler(): InterpolationHandler = object : InterpolationHandler {
+        override fun target(): PositionAndRotation? = null
+
+        override fun interpolateTo(position: PositionPath?, yRot: Float, xRot: Float, hasRotation: Boolean): Boolean {
+            if (position != null) {
+                lerpPos = position.endPosition().toJOML()
+                lerpSteps = CLIENT_INTERP_STEPS
+            }
+            return true
+        }
+
+        override fun interpolate() {}
+
+        override fun applyPredictedMovement(delta: Vec3) {}
+
+        override fun hasActiveInterpolation(): Boolean = lerpSteps > 0
+
+        override fun cancel() {
+            lerpSteps = 0
+        }
     }
 
     private fun tickLerp() {
@@ -114,54 +145,54 @@ open class VSPhysicsEntity(type: EntityType<VSPhysicsEntity>, level: Level) : Mo
         return shipObjectClientWorld.getPhysEntityClientRenderTransform(shipIdLong)
     }
 
-    override fun defineSynchedData() {
-        entityData.define(SHIP_ID_DATA, "")
-        super.defineSynchedData()
+    override fun defineSynchedData(builder: SynchedEntityData.Builder) {
+        builder.define(SHIP_ID_DATA, "")
+        super.defineSynchedData(builder)
     }
 
     override fun travel(movementInput: Vec3) {
         // disable AI movement
     }
 
-    override fun readAdditionalSaveData(compoundTag: CompoundTag) {
+    override fun readAdditionalSaveData(input: ValueInput) {
     }
 
-    override fun addAdditionalSaveData(compoundTag: CompoundTag) {
+    override fun addAdditionalSaveData(output: ValueOutput) {
     }
 
-    override fun getAddEntityPacket(): Packet<ClientGamePacketListener> {
-        return ClientboundAddEntityPacket(this)
+    override fun getAddEntityPacket(serverEntity: ServerEntity): Packet<ClientGamePacketListener> {
+        return ClientboundAddEntityPacket(this, serverEntity)
     }
 
-    override fun saveWithoutId(compoundTag: CompoundTag): CompoundTag {
+    override fun saveWithoutId(output: ValueOutput) {
         val physicsEntityDataAsBytes = getMapper().writeValueAsBytes(physicsEntityData)
-        compoundTag.putByteArray(PHYS_DATA_NBT_KEY, physicsEntityDataAsBytes)
-        return super.saveWithoutId(compoundTag)
+        output.store(PHYS_DATA_NBT_KEY, Codec.BYTE_BUFFER, ByteBuffer.wrap(physicsEntityDataAsBytes))
+        super.saveWithoutId(output)
     }
 
     // Used when teleporting through nether portals to create a new entity that's almost the same as this one
     // Note how a new shipId is generated, since this is meant to be a new copy not the exact same one
-    private fun loadForTeleport(compoundTag: CompoundTag) {
+    private fun loadForTeleport(input: ValueInput) {
         if (!this.level().isClientSide && physicsEntityData != null) {
             throw IllegalStateException("This entity is already loaded!")
         }
-        val physicsEntityDataAsBytes: ByteArray = compoundTag.getByteArray(PHYS_DATA_NBT_KEY)
+        val physicsEntityDataAsBytes: ByteArray = readPhysicsData(input)
         val oldPhysicsEntityData = getMapper().readValue<PhysicsEntityData>(physicsEntityDataAsBytes)
         val newShipId = (level().shipObjectWorld as VsiServerShipWorld).allocateShipId(level().dimensionId)
         val newPhysicsEntityData = oldPhysicsEntityData.copyPhysicsEntityDataWithNewId(newShipId)
         // Change the shipId to be something new
         setPhysicsEntityData(newPhysicsEntityData)
-        super.load(compoundTag)
+        super.load(input)
     }
 
-    override fun load(compoundTag: CompoundTag) {
+    override fun load(input: ValueInput) {
         if (!this.level().isClientSide && physicsEntityData != null) {
             throw IllegalStateException("This entity is already loaded!")
         }
-        val physicsEntityDataAsBytes: ByteArray = compoundTag.getByteArray(PHYS_DATA_NBT_KEY)
+        val physicsEntityDataAsBytes: ByteArray = readPhysicsData(input)
         val physicsEntityData = getMapper().readValue<PhysicsEntityData>(physicsEntityDataAsBytes)
         setPhysicsEntityData(physicsEntityData)
-        super.load(compoundTag)
+        super.load(input)
     }
 
     override fun setLevelCallback(callback: EntityInLevelCallback) {
@@ -197,8 +228,20 @@ open class VSPhysicsEntity(type: EntityType<VSPhysicsEntity>, level: Level) : Mo
         return d < e * e
     }
 
-    override fun moveTo(d: Double, e: Double, f: Double, g: Float, h: Float) {
-        super.moveTo(d, e, f, g, h)
+    override fun snapTo(d: Double, e: Double, f: Double, g: Float, h: Float) {
+        super.snapTo(d, e, f, g, h)
+        teleportPhysicsEntity(d, e, f)
+    }
+
+    // Teleport commands and portals go through here instead of snapTo
+    override fun teleportSetPosition(
+        currentValues: PositionMoveRotation, destination: PositionMoveRotation, relatives: Set<Relative>
+    ) {
+        super.teleportSetPosition(currentValues, destination, relatives)
+        teleportPhysicsEntity(x, y, z)
+    }
+
+    private fun teleportPhysicsEntity(d: Double, e: Double, f: Double) {
         if (!this.level().isClientSide) {
             val physicsEntityServerCopy = physicsEntityServer
             if (physicsEntityServerCopy != null) {
@@ -218,11 +261,13 @@ open class VSPhysicsEntity(type: EntityType<VSPhysicsEntity>, level: Level) : Mo
 
     // Used when teleporting through nether portals to create a new entity that's almost the same as this one
     override fun restoreFrom(entity: Entity) {
-        val compoundTag = entity.saveWithoutId(CompoundTag())
-        compoundTag.remove("Dimension")
-        loadForTeleport(compoundTag)
+        ProblemReporter.ScopedCollector(problemPath(), LogUtils.getLogger()).use { reporter ->
+            val output = TagValueOutput.createWithContext(reporter, entity.registryAccess())
+            entity.saveWithoutId(output)
+            loadForTeleport(TagValueInput.create(reporter, registryAccess(), output.buildResult()))
+        }
         ((this as EntityAccessor).portalCooldown) = (entity as EntityAccessor).portalCooldown
-        portalEntrancePos = entity.portalEntrancePos
+        portalProcess = entity.portalProcess
     }
 
     companion object {
@@ -232,6 +277,11 @@ open class VSPhysicsEntity(type: EntityType<VSPhysicsEntity>, level: Level) : Mo
         // Use string because there is no LONG serializer by default SMH my head!
         val SHIP_ID_DATA: EntityDataAccessor<String> =
             SynchedEntityData.defineId(VSPhysicsEntity::class.java, EntityDataSerializers.STRING)
+
+        private fun readPhysicsData(input: ValueInput): ByteArray {
+            val buffer = input.read(PHYS_DATA_NBT_KEY, Codec.BYTE_BUFFER).orElseGet { ByteBuffer.allocate(0) }
+            return ByteArray(buffer.remaining()).also { buffer.get(it) }
+        }
 
         private fun getMapper(): ObjectMapper {
             return vsCore.defaultMapper

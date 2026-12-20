@@ -1,6 +1,7 @@
 package org.valkyrienskies.mod.common.config
 
-import com.google.gson.Gson
+import net.minecraft.resources.FileToIdConverter
+import net.minecraft.util.ExtraCodecs
 import com.google.gson.JsonElement
 import net.minecraft.core.BlockPos
 import net.minecraft.core.HolderSet
@@ -72,17 +73,17 @@ object MassDatapackResolver : BlockStateInfoProvider {
     var registeredBlocks = false
         private set
 
-    class VSMassDataLoader : SimpleJsonResourceReloadListener(Gson(), "vs_mass") {
+    class VSMassDataLoader : SimpleJsonResourceReloadListener<JsonElement>(ExtraCodecs.JSON, FileToIdConverter.json("vs_mass")) {
         private val tags = mutableListOf<VSBlockStateInfo>()
 
         override fun apply(
-            objects: MutableMap<Identifier, JsonElement>?,
-            resourceManager: ResourceManager?,
-            profiler: ProfilerFiller?
+            objects: Map<Identifier, JsonElement>,
+            resourceManager: ResourceManager,
+            profiler: ProfilerFiller
         ) {
             map.clear()
             tags.clear()
-            objects?.forEach { (location, element) ->
+            objects.forEach { (location, element) ->
                 try {
                     if (element.isJsonArray) {
                         element.asJsonArray.forEach { element1: JsonElement ->
@@ -101,7 +102,7 @@ object MassDatapackResolver : BlockStateInfoProvider {
             VSGameEvents.tagsAreLoaded.on { _, _ ->
                 tags.forEach { tagInfo ->
                     val tag: Optional<HolderSet.Named<Block>>? =
-                        BuiltInRegistries.BLOCK.getTag(TagKey.create(Registries.BLOCK, tagInfo.id))
+                        BuiltInRegistries.BLOCK.get(TagKey.create(Registries.BLOCK, tagInfo.id))
                     if (tag != null) {
 
                         if (!tag.isPresent) {
@@ -298,7 +299,7 @@ object MassDatapackResolver : BlockStateInfoProvider {
         val dummyBlockGetter = object: BlockGetter {
             override fun getHeight(): Int = 255
 
-            override fun getMinBuildHeight(): Int = 0
+            override fun getMinY(): Int = 0
 
             override fun getBlockEntity(blockPos: BlockPos): BlockEntity? = null
 

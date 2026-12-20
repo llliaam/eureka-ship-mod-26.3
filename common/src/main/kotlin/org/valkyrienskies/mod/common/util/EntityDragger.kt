@@ -1,5 +1,6 @@
 package org.valkyrienskies.mod.common.util
 
+import org.valkyrienskies.mod.util.isControlledByLocalInstance
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerPlayer
@@ -319,7 +320,7 @@ object EntityDragger {
         level: Level, ship: Ship, player: Player, step: Double, dir: Direction
     ): Boolean {
         // todo: eventually figure this out
-        // val downDirInShip: Vector3dc? = ship.worldToShip.transformDirection(
+        // val downDirInShip: Vector3dc = ship.worldToShip.transformDirection(
         //     Vector3d(0.0, -1.0, 0.0), Vector3d()
         // ).normalize().mul(player.maxUpStep().toDouble())
         //
@@ -356,7 +357,7 @@ object EntityDragger {
         level: Level?, ship: Ship, player: Player, step: Double, dir: Direction
     ): ClipContext {
         val potentialPosition = player.position().add(ship.transform.shipToWorld.transformDirection(Vector3d(dir.step())).normalize().mul(step).toMinecraft())
-        val downDirInShip: Vector3dc? = ship.worldToShip.transformDirection(
+        val downDirInShip: Vector3dc = ship.worldToShip.transformDirection(
             Vector3d(0.0, -1.0, 0.0), Vector3d()
         ).normalize().mul(player.maxUpStep().toDouble())
 

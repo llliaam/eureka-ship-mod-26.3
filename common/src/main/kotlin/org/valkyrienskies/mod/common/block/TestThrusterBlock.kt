@@ -1,5 +1,6 @@
 package org.valkyrienskies.mod.common.block
 
+import net.minecraft.world.level.redstone.Orientation
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
@@ -36,7 +37,7 @@ object TestThrusterBlock : DirectionalBlock(Properties.of().strength(10.0f, 1200
     }
 
     override fun neighborChanged(
-        blockState: BlockState, level: Level, blockPos: BlockPos, block: Block, blockPos2: BlockPos, bl: Boolean
+        blockState: BlockState, level: Level, blockPos: BlockPos, block: Block, orientation: Orientation?, bl: Boolean
     ) {
         if (!level.isClientSide) {
             val previouslyPowered = blockState.getValue<Boolean>(BlockStateProperties.POWERED)

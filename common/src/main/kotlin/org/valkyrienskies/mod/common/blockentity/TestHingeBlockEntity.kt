@@ -1,5 +1,10 @@
 package org.valkyrienskies.mod.common.blockentity
 
+import org.valkyrienskies.core.api.util.GameTickOnly
+import org.valkyrienskies.mod.util.toCompoundTag
+import org.valkyrienskies.mod.util.putAllFrom
+import net.minecraft.world.level.storage.ValueOutput
+import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ServerLevel
@@ -28,8 +33,9 @@ class TestHingeBlockEntity(blockPos: BlockPos, blockState: BlockState) : BlockEn
 
     private var makeConstraint = false
 
-    override fun saveAdditional(tag: CompoundTag) {
+    override fun saveAdditional(output: ValueOutput) {
         val h = hingeConstraint ?: return
+        val tag = CompoundTag()
 
         tag.putLong("shipId0", h.shipId0 ?: -1)
         tag.putLong("shipId1", h.shipId1 ?: -1)
@@ -37,15 +43,26 @@ class TestHingeBlockEntity(blockPos: BlockPos, blockState: BlockState) : BlockEn
         tag.putVector3d("pos1", h.pose1.pos)
         tag.putQuatd("rot0", h.pose0.rot)
         tag.putQuatd("rot1", h.pose1.rot)
+        output.putAllFrom(tag)
     }
 
-    override fun load(tag: CompoundTag) {
+    override fun loadAdditional(input: ValueInput) {
+        val tag = input.toCompoundTag()
         hingeConstraint = VSRevoluteJoint(
-            tag.getLong("shipId0"), VSJointPose(tag.getVector3d("pos0") ?: return, tag.getQuatd("rot0") ?: return),
-            tag.getLong("shipId1"), VSJointPose(tag.getVector3d("pos1") ?: return, tag.getQuatd("rot1") ?: return),
+            tag.getLongOr("shipId0", 0L), VSJointPose(tag.getVector3d("pos0") ?: return, tag.getQuatd("rot0") ?: return),
+            tag.getLongOr("shipId1", 0L), VSJointPose(tag.getVector3d("pos1") ?: return, tag.getQuatd("rot1") ?: return),
             maxForceTorque = null, driveFreeSpin = true
         )
         makeConstraint = true
+    }
+
+    // Runs when the block is removed, while this block entity still exists
+    @OptIn(GameTickOnly::class)
+    override fun preRemoveSideEffects(pos: BlockPos, state: BlockState) {
+        (level as? ServerLevel)?.let { level ->
+            constraintId?.let { ValkyrienSkiesMod.getOrCreateGTPA(level.dimensionId).removeJoint(it) }
+        }
+        super.preRemoveSideEffects(pos, state)
     }
 
     fun tick() {

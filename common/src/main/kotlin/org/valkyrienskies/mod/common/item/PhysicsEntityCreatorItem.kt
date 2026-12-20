@@ -1,5 +1,6 @@
 package org.valkyrienskies.mod.common.item
 
+import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.item.Item
@@ -27,7 +28,7 @@ class PhysicsEntityCreatorItem(
         val level = ctx.level as? ServerLevel ?: return super.useOn(ctx)
 
         if (!level.isClientSide) {
-            val entity = ValkyrienSkiesMod.PHYSICS_ENTITY_TYPE.create(level)!!
+            val entity = ValkyrienSkiesMod.PHYSICS_ENTITY_TYPE.create(level, EntitySpawnReason.SPAWN_ITEM_USE)!!
             val shipId = level.shipObjectWorld.allocateShipId(level.dimensionId)
             val sphereRadius = 0.5
             val offsetInLocal: Vector3dc = ctx.clickedFace.unitVec3i.toJOMLD().mul(sphereRadius)

@@ -1,8 +1,9 @@
 package org.valkyrienskies.mod.common.entity.handling
 
+import org.valkyrienskies.mod.util.transformAcceleration
+import net.minecraft.client.renderer.entity.state.EntityRenderState
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.logging.LogUtils
-import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow
@@ -27,9 +28,9 @@ abstract class AbstractShipyardEntityHandler : VSEntityHandler {
         // do nothing
     }
 
-    override fun <T : Entity> applyRenderTransform(
-        ship: ClientShip, entity: T, entityRenderer: EntityRenderer<T>, x: Double, y: Double, z: Double,
-        rotationYaw: Float, partialTicks: Float, matrixStack: PoseStack, buffer: MultiBufferSource, packedLight: Int
+    override fun <S : EntityRenderState> applyRenderTransform(
+        ship: ClientShip, entity: Entity, renderState: S, entityRenderer: EntityRenderer<*, in S>,
+        x: Double, y: Double, z: Double, partialTicks: Float, matrixStack: PoseStack
     ) {
         val transform = ship.renderTransform
 
@@ -39,11 +40,11 @@ abstract class AbstractShipyardEntityHandler : VSEntityHandler {
         val camX = x - entityPosition.x
         val camY = y - entityPosition.y
         val camZ = z - entityPosition.z
-        val offset = entityRenderer.getRenderOffset(entity, partialTicks)
+        val offset = entityRenderer.getRenderOffset(renderState)
         val scale = transform.shipToWorldScaling
 
         matrixStack.translate(transformed.x + camX, transformed.y + camY, transformed.z + camZ)
-        matrixStack.mulPose(Quaternionf(transform.shipToWorldRotation))
+        matrixStack.rotate(Quaternionf(transform.shipToWorldRotation))
         matrixStack.scale(scale.x().toFloat(), scale.y().toFloat(), scale.z().toFloat())
         matrixStack.translate(offset.x, offset.y, offset.z)
     }
@@ -61,7 +62,7 @@ abstract class AbstractShipyardEntityHandler : VSEntityHandler {
     ) {
         // TODO: somewhere else position is already applied in the matrix stack
         // EW: i think it was in entity dragging logic
-        matrixStack.mulPose(Quaternionf(ship.renderTransform.shipToWorldRotation))
+        matrixStack.rotate(Quaternionf(ship.renderTransform.shipToWorldRotation))
     }
 
     fun moveEntityFromWorldToShipyard(entity: Entity, ship: Ship) =
@@ -104,12 +105,7 @@ abstract class AbstractShipyardEntityHandler : VSEntityHandler {
         entity.xRotO = entity.xRot
 
         if (entity is AbstractHurtingProjectile) {
-            val power = Vector3d(entity.xPower, entity.yPower, entity.zPower)
-            ship.worldToShip.transformDirection(power)
-
-            entity.xPower = power.x
-            entity.yPower = power.y
-            entity.zPower = power.z
+            entity.transformAcceleration(ship.worldToShip)
 
             ProjectileUtil.rotateTowardsMovement(entity, 1.0f)
         }

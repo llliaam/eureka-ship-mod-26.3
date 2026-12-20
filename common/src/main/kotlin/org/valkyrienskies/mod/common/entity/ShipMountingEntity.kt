@@ -1,7 +1,12 @@
 package org.valkyrienskies.mod.common.entity
 
+import net.minecraft.world.damagesource.DamageSource
+import net.minecraft.server.level.ServerEntity
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.world.level.storage.ValueOutput
+import net.minecraft.world.level.storage.ValueInput
 import net.minecraft.client.Minecraft
-import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket
@@ -37,7 +42,7 @@ open class ShipMountingEntity(type: EntityType<ShipMountingEntity>, level: Level
         super.tick()
         if (!level().isClientSide && passengers.isEmpty()) {
             // Kill this entity if nothing is riding it
-            kill()
+            kill(level() as ServerLevel)
             return
         }
 
@@ -69,11 +74,17 @@ open class ShipMountingEntity(type: EntityType<ShipMountingEntity>, level: Level
         return super.getDismountLocationForPassenger(livingEntity)
     }
 
-    override fun readAdditionalSaveData(compound: CompoundTag) {}
+    override fun readAdditionalSaveData(input: ValueInput) {}
 
-    override fun addAdditionalSaveData(compound: CompoundTag) {}
+    override fun addAdditionalSaveData(output: ValueOutput) {}
 
-    override fun defineSynchedData() {}
+    override fun defineSynchedData(builder: SynchedEntityData.Builder) {}
+
+    // Same as the old default of Entity.hurt
+    override fun hurtServer(level: ServerLevel, source: DamageSource, damage: Float): Boolean {
+        if (!isInvulnerableToBase(source)) markHurt()
+        return false
+    }
 
     override fun remove(removalReason: RemovalReason) {
         if (this.isController && !level().isClientSide)
@@ -113,7 +124,7 @@ open class ShipMountingEntity(type: EntityType<ShipMountingEntity>, level: Level
         }
     }
 
-    override fun getAddEntityPacket(): Packet<ClientGamePacketListener> {
-        return ClientboundAddEntityPacket(this)
+    override fun getAddEntityPacket(serverEntity: ServerEntity): Packet<ClientGamePacketListener> {
+        return ClientboundAddEntityPacket(this, serverEntity)
     }
 }
