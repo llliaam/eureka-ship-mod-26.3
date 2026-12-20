@@ -107,3 +107,7 @@ Ship renderer plan for 26.3:
 - On ship chunk unload also remove its sections from `visibleSections`, or `compileSections` hits a null section.
 - Ship sections always have visibility 1 (no chunk fade, which 1.20.1 did not have).
 - Compile queue distance: `SectionTask.getRenderOrigin` runs on worker threads, so store the ship on the section instead of looking it up.
+
+## Client mods (decision 2026-12-20)
+
+liam and the other players use Sodium and Iris on the client. So the Sodium ship rendering (`mod_compat/sodium`, `compat/SodiumCompat`, fabric `compat/sodium`) is in scope and gets ported after the vanilla renderer. Iris shaders on ships must be tested in Phase 4. `ValkyrienCommonMixinConfigPlugin` still looks for the old Sodium class `me.jellysquid.mods.sodium.client.SodiumClientMod`; this must be updated to the current Sodium package, or Sodium would be treated as vanilla.
