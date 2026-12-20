@@ -22,14 +22,17 @@ public class MixinEntityRenderer {
      * This is necessary to avoid the vanilla flickering that occurs when entities are at high speeds.
      * <p>
      * Presumably, it is caused by the culling AABB only being updated on a subsequent tick, so we bypass that.
+     * <p>
+     * 26.3: the culling box comes from EntityRenderer.getBoundingBoxForCulling(entity, partialTicks) instead of
+     * Entity.getBoundingBoxForCulling().
      */
-    @WrapOperation(method = "shouldRender", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getBoundingBoxForCulling()Lnet/minecraft/world/phys/AABB;"))
-    private AABB redirectAABBConstructor(Entity instance, Operation<AABB> original) {
+    @WrapOperation(method = "shouldRender", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;getBoundingBoxForCulling(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/world/phys/AABB;", ordinal = 0))
+    private AABB redirectAABBConstructor(EntityRenderer<?, ?> renderer, Entity instance, float partialTicks, Operation<AABB> original) {
         if (instance instanceof IEntityDraggingInformationProvider dragProvider && dragProvider.getDraggingInformation().isEntityBeingDraggedByAShip() && dragProvider.getDraggingInformation().getLastShipStoodOn() != null) {
             EntityDraggingInformation dragInfo = dragProvider.getDraggingInformation();
             ClientShip ship = VSGameUtilsKt.getShipObjectWorld((ClientLevel) instance.level()).getAllShips().getById(dragInfo.getLastShipStoodOn());
             if (ship == null) {
-                return original.call(instance);
+                return original.call(renderer, instance, partialTicks);
             }
             if (dragInfo.getLastShipStoodOn() != null && (dragInfo.getRelativePositionOnShip() != null || dragInfo.getServerRelativePlayerPosition() != null)) {
                 Vector3dc positionToTransform = dragInfo.bestRelativeEntityPosition();
@@ -40,6 +43,6 @@ public class MixinEntityRenderer {
                 }
             }
         }
-        return original.call(instance);
+        return original.call(renderer, instance, partialTicks);
     }
 }

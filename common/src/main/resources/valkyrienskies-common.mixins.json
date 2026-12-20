@@ -14,7 +14,6 @@
     "accessors.util.math.Matrix4fAccessor",
     "accessors.world.level.block.SlabBlockAccessor",
     "accessors.world.level.block.StairBlockAccessor",
-    "accessors.world.level.pathfinder.PathAccessor",
     "commands.argument.selector.MixinEntitySelectorParser",
     "entity.MixinEntity",
     "entity.MixinEntityFluidInteraction",
@@ -69,7 +68,6 @@
     "feature.physics_block_entities.MixinLevelChunk",
     "feature.physics_entities.MixinServerLevel",
     "feature.poi.MixinPOIManager",
-    "feature.render_pathfinding.MixinDebugPackets",
     "feature.save_mob_location_on_ship.MixinChunkMap",
     "feature.save_mob_location_on_ship.MixinMob",
     "feature.screen_distance_check.MixinScreenHandler",
@@ -124,7 +122,8 @@
     "world.level.MixinBlockCollisions",
     "world.level.MixinLevel",
     "world.level.chunk.MixinChunkGenerator",
-    "world.level.levelgen.MixinChunkStatusTasks"
+    "world.level.levelgen.MixinChunkStatusTasks",
+    "feature.render_pathfinding.MixinServerPlayer"
   ],
   "client": [
     "accessors.client.multiplayer.ClientLevelAccessor",
@@ -157,9 +156,9 @@
     "feature.huge_bounding_box_fix.MixinPlayer",
     "feature.render_blockentity_distance_check.MixinBlockEntityRenderDispatcher",
     "feature.render_pathfinding.MixinDebugRenderer",
+    "feature.render_pathfinding.MixinClientDebugSubscriber",
     "feature.render_ship_debug_bb.MixinDebugRenderer",
     "feature.seamless_copy.MixinClientPacketListener",
-    "feature.ship_debug_overlay.MixinDebugScreenOverlay",
     "feature.shipyard_entities.MixinClientLevel",
     "feature.shipyard_entities.MixinEntityRenderDispatcher",
     "feature.shipyard_entities.MixinEntityRenderer",
@@ -168,8 +167,8 @@
     "feature.sound.client.MixinListener",
     "feature.sound.client.MixinSimpleSoundInstance",
     "feature.sound.client.MixinSoundEngine",
-    "feature.transform_particles.MixinLevelRenderer",
     "feature.transform_particles.MixinParticle",
+    "feature.transform_particles.MixinClientLevel",
     "feature.vs2_alpha_hud.MixinGui",
     "mod_compat.vanilla_renderer.MixinLevelRendererVanilla",
     "mod_compat.vanilla_renderer.MixinViewAreaVanilla",
@@ -181,7 +180,9 @@
     "feature.world_border.MixinClientLevel",
     "feature.world_weather.MixinClientLevel",
     "feature.world_weather.MixinWeatherEffectRenderer",
-    "feature.render_leashes.MixinEntityRenderer"
+    "feature.render_leashes.MixinEntityRenderer",
+    "feature.ship_debug_overlay.MixinDebugScreenEntries",
+    "feature.ship_debug_overlay.MixinDebugScreenEntryList"
   ],
   "injectors": {
     "defaultRequire": 1

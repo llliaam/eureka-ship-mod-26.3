@@ -5,8 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Hud;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.util.ARGB;
 import net.minecraft.client.server.IntegratedServer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +20,10 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.ValkyrienSkiesMod;
 import org.valkyrienskies.mod.common.config.VSGameConfig;
 
-@Mixin(Gui.class)
+/**
+ * 1.20.1 Gui.renderEffects is Hud.extractEffects in 26.3.
+ */
+@Mixin(Hud.class)
 public class MixinGui {
 
     @Shadow
@@ -28,8 +33,9 @@ public class MixinGui {
     /**
      * Render the "VS 2 Alpha" text
      */
-    @Inject(method = "renderEffects", at = @At("HEAD"))
-    private void preRenderStatusEffectOverlay(final GuiGraphics guiGraphics, final CallbackInfo ci) {
+    @Inject(method = "extractEffects", at = @At("HEAD"))
+    private void preRenderStatusEffectOverlay(final GuiGraphicsExtractor guiGraphics, final DeltaTracker deltaTracker,
+        final CallbackInfo ci) {
         if (!VSGameConfig.CLIENT.getRenderDebugText()) {
             return;
         }
@@ -72,7 +78,8 @@ public class MixinGui {
                 final int posX = 1;
 
                 guiGraphics.fill(posX, posY - 1, 2 + textLength + posX, posY + textHeight - 1, -1873784752);
-                guiGraphics.drawString(fontRenderer, string, 2, posY, 14737632);
+                // 26.3 text colors are ARGB, 1.20.1 treated a zero alpha as opaque
+                guiGraphics.text(fontRenderer, string, 2, posY, ARGB.opaque(14737632));
             }
         }
     }

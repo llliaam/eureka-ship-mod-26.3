@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.valkyrienskies.core.api.ships.ClientShip;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
-import org.valkyrienskies.mod.mixin.mod_compat.optifine_vanilla.MixinLevelRenderer;
 
 @Mixin(Particle.class)
 public abstract class MixinParticle {
@@ -38,7 +37,7 @@ public abstract class MixinParticle {
     protected double zo;
 
     /**
-     * See also {@link MixinLevelRenderer}
+     * See also {@link MixinClientLevel}
      */
     @Inject(
         method = "<init>(Lnet/minecraft/client/multiplayer/ClientLevel;DDD)V",
@@ -66,7 +65,7 @@ public abstract class MixinParticle {
     }
 
     /**
-     * See also {@link MixinLevelRenderer}
+     * See also {@link MixinClientLevel}
      */
     @Inject(
         method = "<init>(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDD)V",
