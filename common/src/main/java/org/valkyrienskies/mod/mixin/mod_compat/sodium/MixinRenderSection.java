@@ -2,7 +2,7 @@ package org.valkyrienskies.mod.mixin.mod_compat.sodium;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import me.jellysquid.mods.sodium.client.render.chunk.RenderSection;
+import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import org.joml.Vector3d;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.valkyrienskies.core.api.ships.ClientShip;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
-@Mixin(value = RenderSection.class, remap = false)
+@Mixin(RenderSection.class)
 public abstract class MixinRenderSection {
 
     @Shadow
@@ -25,8 +25,8 @@ public abstract class MixinRenderSection {
     public abstract int getCenterZ();
 
     /**
-     * This mixin has the same purpose with {@link org.valkyrienskies.mod.mixin.feature.fix_render_chunk_sorting.MixinRenderChunk}
-     * Without this, ship chunks are considered far away from current position.
+     * Without this, ship chunks are considered far away from current position (1.20.1 had the same fix for the vanilla
+     * renderer in fix_render_chunk_sorting.MixinRenderChunk).
      */
     @WrapMethod(
         method = "getSquaredDistance(FFF)F"

@@ -1,17 +1,24 @@
 package org.valkyrienskies.mod.compat;
 
-import me.jellysquid.mods.sodium.client.gl.device.CommandList;
-import me.jellysquid.mods.sodium.client.gl.device.RenderDevice;
-import me.jellysquid.mods.sodium.client.render.chunk.ChunkRenderMatrices;
-import me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager;
-import me.jellysquid.mods.sodium.client.render.chunk.map.ChunkStatus;
-import me.jellysquid.mods.sodium.client.render.chunk.map.ChunkTrackerHolder;
-import me.jellysquid.mods.sodium.client.render.chunk.terrain.DefaultTerrainRenderPasses;
-import me.jellysquid.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
-import me.jellysquid.mods.sodium.client.render.viewport.CameraTransform;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
+import net.caffeinemc.mods.sodium.client.render.chunk.ChunkRenderMatrices;
+import net.caffeinemc.mods.sodium.client.render.chunk.ChunkRenderer;
+import net.caffeinemc.mods.sodium.client.render.chunk.DefaultChunkRenderer;
+import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
+import net.caffeinemc.mods.sodium.client.render.chunk.UniformBufferManager;
+import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkStatus;
+import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkTrackerHolder;
+import net.caffeinemc.mods.sodium.client.render.chunk.terrain.DefaultTerrainRenderPasses;
+import net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
+import net.caffeinemc.mods.sodium.client.render.viewport.CameraTransform;
+import net.caffeinemc.mods.sodium.client.util.FogParameters;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderType;
-
+import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
+import net.minecraft.client.renderer.oit.OitStage;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4d;
 import org.joml.Matrix4dc;
 import org.joml.Matrix4f;
@@ -21,10 +28,11 @@ import org.valkyrienskies.core.api.ships.properties.ShipTransform;
 import org.valkyrienskies.mod.common.hooks.VSGameEvents;
 import org.valkyrienskies.mod.common.hooks.VSGameEvents.ShipRenderEventSodium;
 import org.valkyrienskies.mod.mixin.ValkyrienCommonMixinConfigPlugin;
+import org.valkyrienskies.mod.mixin.mod_compat.sodium.DefaultChunkRendererAccessor;
 import org.valkyrienskies.mod.mixin.mod_compat.sodium.RenderSectionManagerAccessor;
+import org.valkyrienskies.mod.mixin.mod_compat.sodium.SodiumWorldRendererAccessor;
+import org.valkyrienskies.mod.mixin.mod_compat.sodium.UniformBufferManagerAccessor;
 import org.valkyrienskies.mod.mixinducks.mod_compat.sodium.RenderSectionManagerDuck;
-
-import com.mojang.blaze3d.systems.RenderSystem;
 
 public class SodiumCompat {
 
@@ -40,24 +48,43 @@ public class SodiumCompat {
         }
     }
 
-    public static void vsRenderLayer(RenderSectionManager renderSectionManager, ChunkRenderMatrices matrices, TerrainRenderPass pass, double x, double y, double z,
-            CommandList commandList) {
+    /**
+     * Draws the ships for one terrain pass.
+     *
+     * <p>Sodium 0.9 reads the matrices from a uniform buffer that is written once per frame, so each ship gets its own
+     * uniform data (written through Sodium's own update, with the world's data put back afterwards). The draw
+     * commands of the ships were built in prepareChunkRendering (see MixinRenderSectionManager).
+     */
+    public static void vsRenderLayer(final SodiumWorldRenderer worldRenderer,
+        final RenderSectionManager renderSectionManager, final ChunkRenderMatrices matrices,
+        final TerrainRenderPass pass, final double x, final double y, final double z, final RenderPass renderPass,
+        final GpuSampler terrainSampler, final @Nullable OitStage stage) {
 
         VSGameEvents.INSTANCE.getShipsStartRenderingSodium().emit(new VSGameEvents.ShipStartRenderEventSodium(
             pass, matrices, x, y, z
         ));
 
-        ((RenderSectionManagerDuck) renderSectionManager).vs_getShipRenderLists().forEach((ship, renderList) -> {
+        final SodiumWorldRendererAccessor worldRendererAccessor = (SodiumWorldRendererAccessor) worldRenderer;
+        final UniformBufferManager uniformBufferManager = worldRendererAccessor.vs$getUniformBufferManager();
+        final UniformBufferManagerAccessor uniformAccessor = (UniformBufferManagerAccessor) uniformBufferManager;
+        final FogParameters fogParameters = worldRendererAccessor.vs$getLastFogParameters();
+        final ChunkRenderer chunkRenderer = ((RenderSectionManagerAccessor) renderSectionManager).getChunkRenderer();
+        final RenderSectionManagerDuck duck = (RenderSectionManagerDuck) renderSectionManager;
+
+        duck.vs_getShipRenderLists().forEach((ship, renderList) -> {
             VSGameEvents.INSTANCE.getRenderShipSodium().emit(new ShipRenderEventSodium(pass, matrices, x, y, z, ship, renderList));
             final ShipTransform shipTransform = ship.getRenderTransform();
 
             final float distanceScaling = 1 / (float) shipTransform.getShipToWorldScaling().x();
-            final float initialFogStart = RenderSystem.getShaderFogStart();
-            final float initialFogEnd = RenderSystem.getShaderFogEnd();
-
+            FogParameters shipFog = fogParameters;
             if (distanceScaling != 1f) {
-                RenderSystem.setShaderFogStart(initialFogStart * distanceScaling);
-                RenderSystem.setShaderFogEnd(initialFogEnd * distanceScaling);
+                shipFog = new FogParameters(fogParameters.red(), fogParameters.green(), fogParameters.blue(),
+                    fogParameters.alpha(),
+                    fogParameters.environmentalStart() * distanceScaling,
+                    fogParameters.environmentalEnd() * distanceScaling,
+                    fogParameters.renderStart() * distanceScaling,
+                    fogParameters.renderEnd() * distanceScaling,
+                    fogParameters.cullDistance());
             }
 
             final Vector3dc cameraShipSpace = shipTransform.getWorldToShip().transformPosition(new Vector3d(x, y, z));
@@ -69,31 +96,55 @@ public class SodiumCompat {
 
             final ChunkRenderMatrices newMatrices =
                 new ChunkRenderMatrices(matrices.projection(), new Matrix4f(newModelView));
-            ((RenderSectionManagerAccessor) renderSectionManager).getChunkRenderer().render(newMatrices, commandList, renderList, pass,
-                new CameraTransform(cameraShipSpace.x(), cameraShipSpace.y(), cameraShipSpace.z()));
-            commandList.close();
 
-             if (distanceScaling != 1f) {
-                RenderSystem.setShaderFogStart(initialFogStart);
-                RenderSystem.setShaderFogEnd(initialFogEnd);
+            // Uniforms of this ship, then the world's back
+            final GpuBufferSlice worldUniforms = uniformAccessor.vs$getUniformData();
+            uniformAccessor.vs$setHasUpdatedThisFrame(false);
+            uniformBufferManager.update(newMatrices, shipFog);
+            final GpuBufferSlice shipUniforms = uniformBufferManager.getUniformBuffer();
+            uniformAccessor.vs$setUniformData(worldUniforms);
+            uniformAccessor.vs$setHasUpdatedThisFrame(true);
+
+            // Pass flags of this ship, then the world's back
+            final boolean[] shipShouldDraw = duck.vs_getShipShouldDraw().get(ship);
+            boolean[] worldShouldDraw = null;
+            boolean[] shouldDraw = null;
+            if (chunkRenderer instanceof final DefaultChunkRenderer defaultChunkRenderer && shipShouldDraw != null) {
+                shouldDraw = ((DefaultChunkRendererAccessor) defaultChunkRenderer).vs$getShouldDraw();
+                worldShouldDraw = shouldDraw.clone();
+                System.arraycopy(shipShouldDraw, 0, shouldDraw, 0, shouldDraw.length);
+            }
+
+            try {
+                chunkRenderer.render(newMatrices, renderList, pass,
+                    new CameraTransform(cameraShipSpace.x(), cameraShipSpace.y(), cameraShipSpace.z()), shipFog,
+                    worldRendererAccessor.vs$getUseTranslucencySorting(), renderPass, terrainSampler, shipUniforms,
+                    uniformBufferManager.getSectionTimeInfo(), stage);
+            } finally {
+                if (worldShouldDraw != null) {
+                    System.arraycopy(worldShouldDraw, 0, shouldDraw, 0, shouldDraw.length);
+                }
             }
 
             VSGameEvents.INSTANCE.getPostRenderShipSodium().emit(new ShipRenderEventSodium(pass, matrices, x, y, z, ship, renderList));
         });
     }
 
-
-    public static void renderShips(RenderSectionManager renderSectionManager, RenderType renderLayer, ChunkRenderMatrices matrices, double x, double y, double z) {
-        RenderDevice device = RenderDevice.INSTANCE;
-        CommandList commandList = device.createCommandList();
-
-        if (renderLayer == RenderType.solid()) {
-            vsRenderLayer(renderSectionManager, matrices, DefaultTerrainRenderPasses.SOLID, x, y, z, commandList);
-            vsRenderLayer(renderSectionManager, matrices, DefaultTerrainRenderPasses.CUTOUT, x, y, z, commandList);
-        } else if (renderLayer == RenderType.translucent()) {
-            vsRenderLayer(renderSectionManager, matrices, DefaultTerrainRenderPasses.TRANSLUCENT, x, y, z, commandList);
+    public static void renderShips(final SodiumWorldRenderer worldRenderer,
+        final RenderSectionManager renderSectionManager, final ChunkSectionLayerGroup group, final RenderPass renderPass,
+        final ChunkRenderMatrices matrices, final double x, final double y, final double z,
+        final GpuSampler terrainSampler, final @Nullable OitStage stage) {
+        if (renderSectionManager == null) {
+            return;
         }
-
-        commandList.close();
+        if (group == ChunkSectionLayerGroup.OPAQUE) {
+            vsRenderLayer(worldRenderer, renderSectionManager, matrices, DefaultTerrainRenderPasses.SOLID, x, y, z,
+                renderPass, terrainSampler, stage);
+            vsRenderLayer(worldRenderer, renderSectionManager, matrices, DefaultTerrainRenderPasses.CUTOUT, x, y, z,
+                renderPass, terrainSampler, stage);
+        } else if (group == ChunkSectionLayerGroup.TRANSLUCENT) {
+            vsRenderLayer(worldRenderer, renderSectionManager, matrices, DefaultTerrainRenderPasses.TRANSLUCENT, x, y,
+                z, renderPass, terrainSampler, stage);
+        }
     }
 }

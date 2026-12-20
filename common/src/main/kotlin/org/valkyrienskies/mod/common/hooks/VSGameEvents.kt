@@ -10,6 +10,9 @@ import net.minecraft.world.level.entity.EntitySection
 import org.joml.Matrix4f
 import org.valkyrienskies.core.api.ships.ClientShip
 import org.valkyrienskies.core.api.ships.properties.ShipId
+import net.caffeinemc.mods.sodium.client.render.chunk.ChunkRenderMatrices
+import net.caffeinemc.mods.sodium.client.render.chunk.lists.SortedRenderLists
+import net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass
 import org.valkyrienskies.core.util.events.EventEmitterImpl
 import org.valkyrienskies.core.util.datastructures.DenseBlockPosSet
 import org.valkyrienskies.core.api.ships.Ship
@@ -35,6 +38,9 @@ object VSGameEvents {
     val postRenderShip = EventEmitterImpl<ShipRenderEvent>()
     val entitySectionSetShip = EventEmitterImpl<EntitySectionSetShip>()
     val shipsStartRendering = EventEmitterImpl<ShipStartRenderEvent>()
+    val renderShipSodium = EventEmitterImpl<ShipRenderEventSodium>()
+    val postRenderShipSodium = EventEmitterImpl<ShipRenderEventSodium>()
+    val shipsStartRenderingSodium = EventEmitterImpl<ShipStartRenderEventSodium>()
 
     data class EntitySectionSetShip(
         val section: EntitySection<EntityAccess>,
@@ -66,5 +72,18 @@ object VSGameEvents {
         val newShip: ShipId,
         val blocks: DenseBlockPosSet
     )
-}
 
+    data class ShipStartRenderEventSodium(
+        val pass: TerrainRenderPass,
+        val matrices: ChunkRenderMatrices,
+        val camX: Double, val camY: Double, val camZ: Double
+    )
+
+    data class ShipRenderEventSodium(
+        val pass: TerrainRenderPass,
+        val matrices: ChunkRenderMatrices,
+        val camX: Double, val camY: Double, val camZ: Double,
+        val ship: ClientShip,
+        val chunks: SortedRenderLists
+    )
+}

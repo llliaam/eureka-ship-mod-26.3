@@ -182,7 +182,16 @@
     "feature.world_weather.MixinWeatherEffectRenderer",
     "feature.render_leashes.MixinEntityRenderer",
     "feature.ship_debug_overlay.MixinDebugScreenEntries",
-    "feature.ship_debug_overlay.MixinDebugScreenEntryList"
+    "feature.ship_debug_overlay.MixinDebugScreenEntryList",
+    "mod_compat.sodium.MixinChunkTracker",
+    "mod_compat.sodium.MixinRenderSection",
+    "mod_compat.sodium.MixinRenderSectionManager",
+    "mod_compat.sodium.MixinSodiumWorldRenderer",
+    "mod_compat.sodium.RenderSectionManagerAccessor",
+    "mod_compat.sodium.SodiumWorldRendererAccessor",
+    "mod_compat.sodium.UniformBufferManagerAccessor",
+    "mod_compat.sodium.DefaultChunkRendererAccessor",
+    "mod_compat.sodium.ViewportAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1,10 +1,9 @@
 package org.valkyrienskies.mod.mixin.mod_compat.sodium;
 
+import net.caffeinemc.mods.sodium.client.render.chunk.ChunkRenderer;
+import net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
-
-import me.jellysquid.mods.sodium.client.render.chunk.ChunkRenderer;
-import me.jellysquid.mods.sodium.client.render.chunk.RenderSectionManager;
 
 @Mixin(RenderSectionManager.class)
 public interface RenderSectionManagerAccessor {

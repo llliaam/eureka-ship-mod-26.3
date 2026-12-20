@@ -14,6 +14,8 @@ ext.isModCompat = { String path ->
     def p = path.replace('\\', '/')
     if (p.contains('/vanilla_renderer/') || p.contains('/optifine_vanilla/')) return false
     if (p.endsWith('/compat/LoadedMods.kt') || p.endsWith('/compat/VSRenderer.java')) return false
+    // Sodium compat is ported (the server's players use Sodium and Iris)
+    if (p.contains('/mod_compat/sodium/') || p.contains('/mixin/compat/sodium/') || p.endsWith('/compat/SodiumCompat.java')) return false
     return p.contains('/mod_compat/') || p.contains('/valkyrienskies/mod/compat/') ||
         p.contains('/mod/fabric/compat/') || p.contains('/mod/fabric/mixin/compat/') ||
         p.contains('net/optifine/') || p.endsWith('/ContraptionShipyardEntityHandlerFabric.kt')
@@ -42,6 +44,11 @@ subprojects {
             name = "Forge Config API Port"
             url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
             content { includeGroup("fuzs.forgeconfigapiport") }
+        }
+        maven {
+            name = "Modrinth"
+            url = "https://api.modrinth.com/maven"
+            content { includeGroup("maven.modrinth") }
         }
     }
 

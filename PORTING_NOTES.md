@@ -136,3 +136,15 @@ liam and the other players use Sodium and Iris on the client. So the Sodium ship
 - Pathfinding debug (only active with the upstream JVM flag, off by default): `DebugPackets` is gone; paths now travel through the `ENTITY_PATHS` debug subscription. With renderPathfinding on, the client requests it and the server allows it for that player (1.20.1 sent it to everyone); the pathfinding renderer is added in `refreshRendererList`, so toggling the config applies on the next debug renderer refresh. `PathAccessor` removed (no users).
 - `client.renderer.MixinEntityRenderer` culling wrap: `Entity.getBoundingBoxForCulling()` → `EntityRenderer.getBoundingBoxForCulling(Entity, float)` (ordinal 0 in shouldRender).
 - mixcheck: 187 mixin files, 4 reported, all checker limitations (JOML target of Matrix4fAccessor, synthetic `this$0` in the bee goal mixins, verified with javap).
+
+## Sodium compat (Sodium 0.9.2 for 26.3)
+- Built against `maven.modrinth:sodium:mc26.3-0.9.2-fabric` (compileOnly, Modrinth maven). `fabric.mod.json` breaks `sodium <0.9.2` (was `<0.5.8`), because the mixins target Sodium 0.9 internals. Plugin detects Sodium through `net.caffeinemc.mods.sodium.client.SodiumClientMod`.
+- Sodium 0.9 replaced most of the renderer that 1.20.1 hooked. Same behaviour, new hooks:
+  - Ship render lists: built at the end of `RenderSectionManager.finalizeRenderLists` (was `createTerrainRenderList`), one `VisibleChunkCollector` per ship over its active chunks, sorted with the camera in ship space.
+  - Ship section builds: Sodium 0.9 only builds sections reached by its cull graph around the camera, so pending ship sections are submitted at the end of `submitDeferredSectionTasks`, closest first (1.20.1 merged the ship rebuild lists into Sodium's).
+  - Draw commands: Sodium 0.9 prepares them once per frame in `prepareChunkRendering`; ships are prepared there too with their ship-space camera. The per-pass "should draw" flags of the chunk renderer are kept per ship and swapped in while a ship is drawn.
+  - Drawing: after `SodiumWorldRenderer.drawChunkLayer` (the 1.20.1 Fabric hook, now in common), per ship and pass, with the same model-view matrix and fog scaling as 1.20.1. The matrices live in a once-per-frame uniform buffer in 0.9, so each ship's uniforms are written through Sodium's own `UniformBufferManager.update` and the world's are put back.
+  - Block entities: `extractBlockEntities` runs again for each ship list (1.20.1: `renderBlockEntities`), without repeating global block entities; the crumbling overlay pose is moved with the ship like the vanilla path.
+  - `ChunkTracker.updateMerged`, `RenderSection.getSquaredDistance`, `isEntityVisible` ported with the same logic.
+  - The Fabric-only `compat/sodium/MixinSodiumWorldRenderer` was merged into the common one.
+- Not covered, same as 1.20.1: occlusion culling of ship sections, translucency sorting relative to the ship camera.

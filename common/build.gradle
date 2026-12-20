@@ -4,4 +4,6 @@ loom {
 
 dependencies {
     compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${rootProject.fcap_version}"
+    // Sodium compat (mod_compat.sodium mixins, SodiumCompat), only applied when Sodium is installed
+    compileOnly "maven.modrinth:sodium:${rootProject.sodium_version}"
 }
