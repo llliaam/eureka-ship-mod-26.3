@@ -47,4 +47,15 @@ public class MixinChunkMap$TrackedEntity {
         return inCallShip != null || broadcastToPlayer.call(instance, serverPlayer);
     }
 
+    /**
+     * New since 1.20.2: the entity's chunk also has to be in the player's view. Shipyard chunks never are, so without
+     * this no entity on a ship (like the seat of a helm) is sent to the client.
+     */
+    @WrapOperation(method = "updatePlayer", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/server/level/ChunkMap;isChunkTracked(Lnet/minecraft/server/level/ServerPlayer;II)Z"))
+    boolean skipViewCheckOnShips(final ChunkMap instance, final ServerPlayer serverPlayer, final int chunkX,
+        final int chunkZ, final Operation<Boolean> isChunkTracked) {
+        return inCallShip != null || isChunkTracked.call(instance, serverPlayer, chunkX, chunkZ);
+    }
+
 }
