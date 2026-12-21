@@ -11,6 +11,8 @@ import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.Avatar
+import net.minecraft.world.entity.EntityDimensions
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.level.Level
@@ -72,6 +74,15 @@ open class ShipMountingEntity(type: EntityType<ShipMountingEntity>, level: Level
             return livingEntity.position()
         }
         return super.getDismountLocationForPassenger(livingEntity)
+    }
+
+    /**
+     * The rider height of 1.20.1: passengers sat at 0.75 of the vehicle's height, and players 0.35 lower. The game now
+     * lowers players by [Avatar.DEFAULT_VEHICLE_ATTACHMENT] instead, which would sink them into the deck.
+     */
+    override fun getPassengerAttachmentPoint(passenger: Entity, dimensions: EntityDimensions, scale: Float): Vec3 {
+        val playerOffset = if (passenger is Avatar) Avatar.DEFAULT_VEHICLE_ATTACHMENT.y - 0.35 else 0.0
+        return Vec3(0.0, dimensions.height() * 0.75 + playerOffset, 0.0)
     }
 
     override fun readAdditionalSaveData(input: ValueInput) {}
