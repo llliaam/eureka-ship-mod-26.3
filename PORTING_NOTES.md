@@ -137,7 +137,7 @@ liam and the other players use Sodium and Iris on the client. So the Sodium ship
 - `client.renderer.MixinEntityRenderer` culling wrap: `Entity.getBoundingBoxForCulling()` → `EntityRenderer.getBoundingBoxForCulling(Entity, float)` (ordinal 0 in shouldRender).
 - mixcheck: 187 mixin files, 4 reported, all checker limitations (JOML target of Matrix4fAccessor, synthetic `this$0` in the bee goal mixins, verified with javap).
 
-## Sodium compat (Sodium 0.9.2 for 26.3)
+## Sodium compat (Sodium 0.9.2 for 26.3, later extended to 0.9.4, see Phase 4)
 - Built against `maven.modrinth:sodium:mc26.3-0.9.2-fabric` (compileOnly, Modrinth maven). `fabric.mod.json` breaks `sodium <0.9.2` (was `<0.5.8`), because the mixins target Sodium 0.9 internals. Plugin detects Sodium through `net.caffeinemc.mods.sodium.client.SodiumClientMod`.
 - Sodium 0.9 replaced most of the renderer that 1.20.1 hooked. Same behaviour, new hooks:
   - Ship render lists: built at the end of `RenderSectionManager.finalizeRenderLists` (was `createTerrainRenderList`), one `VisibleChunkCollector` per ship over its active chunks, sorted with the camera in ship space.
@@ -191,4 +191,31 @@ Dedicated server with all server mods, one client with Sodium 0.9.2, temporary d
 - Helm assembles the ship. The player sits at the helm, rises with the balloons, sails and turns with the engine burning coal. Helm and engine screens draw correctly.
 - Redstone on the anchor and floater, and removing a balloon, change the counters correctly.
 - After a server restart: same ship, position, counters and fuel; steering works; disassembly puts all 54 blocks back in the world and removes the ship.
-- Not tested yet (Phase 4): crafting by hand, cruise, align button, descending, retro_helms pack, Iris, two players, C2ME.
+- The rest was tested in Phase 4, see below.
+
+## Full test (Phase 4), 2026-12-21
+Copy of the real server with all its mods plus C2ME 0.4.2-alpha.0.126, two clients, temporary driver (not committed).
+
+Passed:
+- Crafting: all 32 recipes through the real crafting menu, 29 item kinds.
+- Player actions: helm placed by hand, engine fuelled, Assemble, Align and Disassemble clicked in the helm screen.
+- Controls: up, down, forward, reverse, turn, cruise, align.
+- Two players: passenger is carried along, driver change, blocks broken on the ship are seen by both, both rejoin on the deck after a server restart.
+- Restart: ship, position and blocks persist; disassembly returns every block.
+- Rendering: `retro_helms` pack; Complementary Unbound with both client sets below.
+
+Client mod sets tested: a copy of liam's Lunar Client folder (Sodium 0.9.2, Iris 1.11.7, Voxy 0.2.20 and the rest), and Sodium 0.9.4 with Iris 1.12.3. Voxy 0.2.20 needs Sodium 0.9.2 or 0.9.3 and breaks with Iris 1.12+. Lunar Client itself was not tested.
+
+Fixed during this phase:
+- Riders sat 0.175 too low: 26.3 has a different default vehicle attachment for players, so `ShipMountingEntity` corrects it.
+- Sodium 0.9.3 added the camera to `UniformBufferManager.update`. `SodiumCompat` looks up either form, so 0.9.2 to 0.9.4 work. Built against 0.9.2.
+- JOML and log4j are no longer bundled. The old JOML in the jar crashed Iris (`Vector3f.set(Vector4fc)`).
+- C2ME overwrites `PersistentEntitySectionManager.processUnloads` at priority 1100, so the VS2 mixins for that class use priority 1200, and the Fabric guard wraps the method instead of its `removeIf` call.
+- Voxy hooks Sodium's chunk renderer and drew its terrain again for every ship from the shipyard. `mod_compat/voxy/MixinVoxyRenderSystem` skips it while a ship is drawn. This is new compared to 1.20.1.
+
+Known behaviour, same as 1.20.1 (not changed):
+- Disassembly rounds the ship to whole blocks. If that moves the deck up, players standing on it are inside the blocks and fall through. The assembler code is unchanged and `VoxelShape.collideX` has the same bytecode in 1.20.1 and 26.3. Not compared by playing 1.20.1.
+- While Align is on, a ship without a driver coasts.
+- Wing and flap models log missing textures.
+
+Not tested: Lunar Client, ServerCore and Chunky with ships specifically, long sessions with many players.
