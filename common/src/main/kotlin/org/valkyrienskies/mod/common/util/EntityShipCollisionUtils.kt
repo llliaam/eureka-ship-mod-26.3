@@ -1,5 +1,6 @@
 package org.valkyrienskies.mod.common.util
 
+import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.SectionPos
 import net.minecraft.server.level.ServerLevel
@@ -20,6 +21,7 @@ import org.valkyrienskies.core.util.toAABBd
 import org.valkyrienskies.mod.common.allShips
 import org.valkyrienskies.mod.common.dimensionId
 import org.valkyrienskies.mod.common.getLoadedShipManagingPos
+import org.valkyrienskies.mod.common.hasShipObjectWorld
 import org.valkyrienskies.mod.common.shipObjectWorld
 import org.valkyrienskies.mod.common.vsCore
 import org.valkyrienskies.mod.mixinducks.feature.tickets.PlayerKnownShipsDuck
@@ -60,7 +62,9 @@ object EntityShipCollisionUtils {
         val level = entity.level()
 
         if (level is ServerLevel || (level.isClientSide && level is ClientLevel)) {
-            if (level.isClientSide && level is ClientLevel && !level.shipObjectWorld.isSyncedWithServer) {
+            if (level.isClientSide && level is ClientLevel &&
+                Minecraft.getInstance().hasShipObjectWorld && !level.shipObjectWorld.isSyncedWithServer
+            ) {
                 return true
             }
 

@@ -120,6 +120,12 @@ val Minecraft.shipObjectWorld
     get() = (this as IShipObjectWorldClientProvider).shipObjectWorld ?: vsCore.dummyShipWorldClient
 val ClientLevel?.shipObjectWorld get() = Minecraft.getInstance().shipObjectWorld
 
+/**
+ * False while the client is not in a world. [shipObjectWorld] is then a dummy without ships, and most of its methods
+ * throw. Launchers can still have a [ClientLevel] at that time, Lunar Client creates one to show the player in its menu.
+ */
+val Minecraft.hasShipObjectWorld: Boolean get() = shipObjectWorld !== vsCore.dummyShipWorldClient
+
 val VsiPlayer.mcPlayer: Player get() = (this as MinecraftPlayer).playerEntityReference.get()!!
 
 val Player.playerWrapper get() = (this as PlayerDuck).vs_getPlayer()

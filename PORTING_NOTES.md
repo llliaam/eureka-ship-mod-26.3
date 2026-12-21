@@ -225,4 +225,10 @@ Not tested: Lunar Client, ServerCore and Chunky with ships specifically, long se
 - `gradle/relocate-jackson.gradle` moves both libraries in the finished jar to `org.valkyrienskies.libs`. Eureka has a copy, because its ship attachment uses Jackson annotations. Other addons need the same.
 - Shadow's `relocate` must not be used here: on Windows it mixed up 1220 vs-core classes whose names only differ in case.
 - The dev client runs Eureka's classes without relocation, so ship saving has to be tested with the built jars.
-- Reproduced with Jackson 2.13.4 loaded before VS2 (same error), then passed with the new jars under the same conditions: ship from an old save, new ship, save and restart. Not tested in Lunar itself.
+- Reproduced with Jackson 2.13.4 loaded before VS2 (same error), then passed with the new jars under the same conditions: ship from an old save, new ship, save and restart. Confirmed in Lunar on the real server the same day.
+
+## Lunar Client stops in the main menu, 2026-12-21
+- Lunar creates a `ClientLevel` in its main menu to show the player. `MixinClientLevel.postInit` then called `addDimension` on the dummy ship world, which throws `NotImplementedError`. Depending on where Lunar creates the level, the error is either caught or stops the render thread. The 1.20.1 code has the same problem.
+- `Minecraft.hasShipObjectWorld` now guards the three places that can run without a joined world. Nothing changes inside a world.
+- Reproduced by creating a level and a player in the main menu: fails with the old jar, passes with the new one. A two client round with a saved ship passed as well.
+- "Requested getShipObjectWorld() but failed returning dummy world" is still logged in the menu. It is only a warning.

@@ -98,7 +98,7 @@ public abstract class MixinClientLevel implements IShipObjectWorldClientProvider
     private void postInit(ClientPacketListener clientPacketListener, ClientLevelData clientLevelData,
         ResourceKey resourceKey, Holder holder, int i, int j, LevelExtractor levelExtractor,
         boolean bl, long l, int seaLevel, CallbackInfo ci) {
-        if (getShipObjectWorld() != null) {
+        if (VSGameUtilsKt.getHasShipObjectWorld(minecraft)) {
             DimensionParametersResolver.Parameters params = DimensionParametersResolver.INSTANCE.getDimensionMap().get(
                 VSGameUtilsKt.getDimensionId((ClientLevel) (Object) this)
             );

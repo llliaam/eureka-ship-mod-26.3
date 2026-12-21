@@ -46,7 +46,7 @@ public abstract class MixinGameRenderer {
             // Update ship render transforms
             final VsiClientShipWorld shipWorld =
                 IShipObjectWorldClientProvider.class.cast(this.minecraft).getShipObjectWorld();
-            if (shipWorld == null) {
+            if (shipWorld == null || !VSGameUtilsKt.getHasShipObjectWorld(this.minecraft)) {
                 return;
             }
 
