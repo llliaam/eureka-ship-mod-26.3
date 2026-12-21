@@ -230,6 +230,12 @@ object ShipAssembler {
 
         // ========== Removing Old Blocks
         if (removeOriginal) {
+            // Must be computed while the blocks are still there. Ships have no sea around them, so only for the world.
+            val waterToRestore = if (fromShip == null) {
+                AssemblyWaterFill.findWaterToRestore(level, blocks, minStructurePos, maxStructurePos)
+            } else {
+                emptyList()
+            }
             for (pos in blocks) {
                 level.getBlockEntity(pos)?.let {
                     if (it is Clearable) {
@@ -266,6 +272,9 @@ object ShipAssembler {
                 AIR.updateIndirectNeighbourShapes(level, pos, flags, recursionLeft)
                 //This updates lighting for blocks in worldspace
                 level.chunkSource.lightEngine.checkBlock(pos)
+            }
+            for (pos in waterToRestore) {
+                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL)
             }
         }
         // ========== Placing New Blocks

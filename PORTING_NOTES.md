@@ -232,3 +232,13 @@ Not tested: Lunar Client, ServerCore and Chunky with ships specifically, long se
 - `Minecraft.hasShipObjectWorld` now guards the three places that can run without a joined world. Nothing changes inside a world.
 - Reproduced by creating a level and a player in the main menu: fails with the old jar, passes with the new one. A two client round with a saved ship passed as well.
 - "Requested getShipObjectWorld() but failed returning dummy world" is still logged in the menu. It is only a warning.
+
+## Changes to gameplay asked for by liam (not in 1.20.1)
+
+- 2026-12-21: assembling something that stands in water no longer leaves a hole in the water. `ShipAssembler.moveBlocksFromTo` fills the assembled blocks below the water surface, and the air they kept dry (inside of a hull), with water sources. The rules are in `AssemblyWaterFill`. Only when assembling from the world, not when a ship is split. Disassembly is unchanged.
+  - Tested on a server without players, same spots with the old and new jar. Water blocks missing after assembly, old -> new: Moog's `long_ship` 356 -> 0, `hauling_ship_1` 141 -> 0, `ship_small` 91 -> 0, `rare_travel_ship` 103 -> 0. Also a sealed house and a single block under water, a house on dry land below sea level (stays dry) and a tank with water in the air (no spill).
+  - Not tested with a client. Because the sea is back, it is also inside the hull below the waterline, like for every ship that sails.
+
+## Blurry ship textures with Voxy and a shader pack on Lunar Client
+
+- Voxy unbinds the texture samplers and Lunar skips binding them again, so ships were drawn without the block sampler. `MixinVoxyRenderSystem` puts them back. Confirmed by liam that turning Voxy rendering off fixes it; the fix itself is not tested in game yet.
