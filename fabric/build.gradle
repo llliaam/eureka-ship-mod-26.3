@@ -76,3 +76,5 @@ jar {
         exclude "fabric.mod.json"
     }
 }
+
+apply from: rootProject.file("gradle/relocate-jackson.gradle")

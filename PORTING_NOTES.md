@@ -219,3 +219,10 @@ Known behaviour, same as 1.20.1 (not changed):
 - Wing and flap models log missing textures.
 
 Not tested: Lunar Client, ServerCore and Chunky with ships specifically, long sessions with many players.
+
+## Lunar Client crash (Jackson), 2026-12-21
+- Joining crashed with `NoSuchFieldError: StreamReadCapability.EXACT_FLOATS`. Lunar has an older Jackson on its class path that wins over the one bundled in the VS2 jar. Its SnakeYAML is a different version too.
+- `gradle/relocate-jackson.gradle` moves both libraries in the finished jar to `org.valkyrienskies.libs`. Eureka has a copy, because its ship attachment uses Jackson annotations. Other addons need the same.
+- Shadow's `relocate` must not be used here: on Windows it mixed up 1220 vs-core classes whose names only differ in case.
+- The dev client runs Eureka's classes without relocation, so ship saving has to be tested with the built jars.
+- Reproduced with Jackson 2.13.4 loaded before VS2 (same error), then passed with the new jars under the same conditions: ship from an old save, new ship, save and restart. Not tested in Lunar itself.

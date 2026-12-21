@@ -1,0 +1,87 @@
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.Remapper
+
+// Moves the Jackson and SnakeYAML that VS2 bundles, and all references to them, to packages of VS2.
+//
+// Launchers can bring their own older copies and those win over ours. Lunar Client does, with a Jackson that lacks
+// StreamReadCapability.EXACT_FLOATS. Addons that annotate ship attachments with Jackson have to be relocated the same
+// way, so Eureka has a copy of this script.
+//
+// This is not done with Shadow's relocate: on Windows it mixes up classes of vs-core whose names only differ in case
+// (org.valkyrienskies.core.impl.shadow.Fm and FM). Here the jar is only read and written as a stream.
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath "org.ow2.asm:asm-commons:9.9"
+    }
+}
+
+class RelocateJar {
+    static final Map<String, String> PACKAGES = [
+        "com/fasterxml/jackson/": "org/valkyrienskies/libs/jackson/",
+        "org/yaml/snakeyaml/"   : "org/valkyrienskies/libs/snakeyaml/"
+    ]
+
+    static String relocate(String text) {
+        PACKAGES.each { from, to ->
+            text = text.replace(from, to).replace(from.replace("/", "."), to.replace("/", "."))
+        }
+        return text
+    }
+
+    static byte[] relocateClass(byte[] bytes) {
+        def reader = new ClassReader(bytes)
+        def writer = new ClassWriter(0)
+        reader.accept(new ClassRemapper(writer, new Remapper() {
+            @Override
+            String map(String internalName) {
+                return relocate(internalName)
+            }
+
+            // Class names in strings, such as reflection and Kotlin metadata
+            @Override
+            Object mapValue(Object value) {
+                return value instanceof String ? relocate(value) : super.mapValue(value)
+            }
+        }), 0)
+        return writer.toByteArray()
+    }
+
+    static void run(File jar) {
+        def result = new File(jar.parentFile, jar.name + ".tmp")
+        new ZipFile(jar).withCloseable { zip ->
+            new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(result))).withCloseable { out ->
+                for (ZipEntry entry : zip.entries()) {
+                    byte[] bytes = zip.getInputStream(entry).withCloseable { it.readAllBytes() }
+                    if (entry.name.endsWith(".class")) {
+                        bytes = relocateClass(bytes)
+                    } else if (entry.name.startsWith("META-INF/services/")) {
+                        bytes = relocate(new String(bytes, "UTF-8")).getBytes("UTF-8")
+                    }
+                    def newEntry = new ZipEntry(relocate(entry.name))
+                    newEntry.setTimeLocal(entry.getTimeLocal())
+                    out.putNextEntry(newEntry)
+                    out.write(bytes)
+                    out.closeEntry()
+                }
+            }
+        }
+        Files.move(result.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+tasks.named("jar") {
+    inputs.file(rootProject.file("gradle/relocate-jackson.gradle"))
+    doLast {
+        RelocateJar.run(archiveFile.get().asFile)
+    }
+}
