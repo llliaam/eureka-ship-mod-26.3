@@ -1,140 +1,61 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
-    // Needed for Forge+Fabric
-    id "architectury-plugin" version "3.4.146"
-    id "dev.architectury.loom" version "1.3.355" apply false
-    // Kotlin
-    id "org.jetbrains.kotlin.jvm" version "2.0.0" apply false
-    // Kotlin linter
-    id "org.jlleitschuh.gradle.ktlint" version "10.3.0"
-    // Java linter
-    id "checkstyle"
-
-    id 'com.matthewprenger.cursegradle' version '1.4.0' apply false
-    id "com.modrinth.minotaur" version "2.4.5" apply false
-    id "org.valkyrienskies.translations" version "1.1.1"
+    id "net.fabricmc.fabric-loom" version "${loom_version}" apply false
+    id "org.jetbrains.kotlin.jvm" version "${kotlin_version}" apply false
 }
 
-translations { projectId = "842987d8-5c55-4f54-9b5b-1211ce818eda" }
+version = eureka_version
 
-// Determine the version
-if (project.hasProperty("CustomReleaseVersion")) {
-    // Remove release/ from the version if present
-    version = project.property("CustomReleaseVersion").replaceFirst("^release/", "")
-} else if (System.getenv("CI") == null) {
-    // Local builds: stable jar name, so IDE run configs don't point at stale jars after each commit
-    version = eureka_version
-} else {
-    try {
-        String gitRevision = "git rev-parse HEAD".execute().text.trim()
-        version = eureka_version + '+' + gitRevision.substring(0, 10)
-    } catch (Exception e) {
-        version = eureka_version
-    }
-}
-
-architectury {
-    minecraft = rootProject.minecraft_version
+ext.vs2Jar = file(vs2_jar)
+if (!vs2Jar.exists()) {
+    throw new GradleException("VS2 jar not found at ${vs2Jar}. Build VS2 first with `./gradlew :fabric:build`, or pass -Pvs2_jar=<path>")
 }
 
 subprojects {
-    apply plugin: "dev.architectury.loom"
-    // Apply checkstyle and ktlint to check the code style of every sub project
-    apply plugin: "org.jlleitschuh.gradle.ktlint"
-    apply plugin: "checkstyle"
+    apply plugin: "java-library"
+    apply plugin: "net.fabricmc.fabric-loom"
     apply plugin: "org.jetbrains.kotlin.jvm"
 
-    loom {
-        silentMojangMappingsLicense()
-    }
+    version = rootProject.version
+    group = rootProject.maven_group
+    base.archivesName = "${rootProject.archives_base_name}-${project.name}"
 
     repositories {
         maven {
-            name = "ParchmentMC"
-            url = "https://maven.parchmentmc.org"
-        }
-        maven {
-            name = "Modrinth"
-            url = "https://api.modrinth.com/maven"
+            name = "Forge Config API Port"
+            url = "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
+            content { includeGroup("fuzs.forgeconfigapiport") }
         }
     }
 
     dependencies {
         minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
-        // The following line declares the mojmap mappings, you may use other mappings as well
-        mappings loom.officialMojangMappings()
-
-        implementation("org.joml:joml:1.10.4") { transitive = false }
-        implementation("org.joml:joml-primitives:1.10.0") { transitive = false }
-    }
-
-    checkstyle {
-        // configure to use checkstyle v8.41
-        toolVersion "8.41"
-        // Gradle shouldn't fail builds on checkstyle errors
-        ignoreFailures = true
-        // Checkstyle config file is in .checkstyle/checkstyle.xml
-        configFile = file("${rootDir}/.checkstyle/checkstyle.xml")
-    }
-
-    // configure checkstyle, but different
-    // https://docs.gradle.org/current/userguide/checkstyle_plugin.html
-    tasks.withType(Checkstyle) {
-        reports {
-            // Do not output html reports
-            html.required = false
-            // Output xml reports
-            xml.required = true
-        }
-    }
-
-    // configure ktlint
-    ktlint {
-        ignoreFailures = true
-        reporters {
-            // configure to output in checkstyle XML format
-            reporter "checkstyle"
-        }
-    }
-
-    kotlin {
-        jvmToolchain(17)
-    }
-}
-
-allprojects {
-    apply plugin: "java"
-    apply plugin: "architectury-plugin"
-    apply plugin: "maven-publish"
-
-    archivesBaseName = rootProject.archives_base_name
-    version = rootProject.version
-    group = rootProject.maven_group
-
-    repositories {
-        mavenLocal()
-        maven {
-            name = 'Kotlin for Forge'
-            url = 'https://thedarkcolour.github.io/KotlinForForge/'
-        }
-        maven {
-            name = "Valkyrien Skies Internal"
-            url = project.vs_maven_url ?: 'https://maven.valkyrienskies.org'
-            if (project.vs_maven_username && project.vs_maven_password) {
-                credentials {
-                    username = project.vs_maven_username
-                    password = project.vs_maven_password
-                }
-            }
-        }
-    }
-
-    tasks.withType(JavaCompile) {
-        options.encoding = "UTF-8"
-
-        options.release = 17
+        implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+        implementation "net.fabricmc:fabric-language-kotlin:${rootProject.fabric_kotlin_version}"
+        compileOnly "com.google.code.findbugs:jsr305:3.0.2"
     }
 
     java {
         withSourcesJar()
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = "UTF-8"
+        options.release = 25
+    }
+
+    // Ponder scenes need Ponder (comes with Create), which has no 26.3 release. The sources stay, uncompiled.
+    kotlin.sourceSets.main.kotlin.exclude("org/valkyrienskies/eureka/compat/ponder/**")
+
+    kotlin {
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_25
+            // Keep `when (x) { is A -> ... }` as instanceof chains, an invokedynamic type switch loads every listed
+            // class and crashes a dedicated server when one of them is a client class (see the VS2 port)
+            freeCompilerArgs.add("-Xwhen-expressions=inline")
+        }
     }
 }
