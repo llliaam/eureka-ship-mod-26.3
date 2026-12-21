@@ -60,6 +60,10 @@ shadowJar {
     dependencies {
         exclude(dependency("org.jetbrains.kotlin:.*:.*")) // Don't shade kotlin!
         exclude(dependency("org.apache.commons:commons-lang3:.*")) // Don't shade apache-commons, see #617
+        // The game has newer versions of these. Bundled ones can win over the game's, which breaks Iris
+        // (Vector3f.set(Vector4fc) is new in JOML 1.10.9) and logging. joml-primitives is not in the game.
+        exclude(dependency("org.joml:joml:.*"))
+        exclude(dependency("org.apache.logging.log4j:.*:.*"))
     }
 }
 
