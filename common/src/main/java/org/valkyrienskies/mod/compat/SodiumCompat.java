@@ -97,10 +97,13 @@ public class SodiumCompat {
             final ChunkRenderMatrices newMatrices =
                 new ChunkRenderMatrices(matrices.projection(), new Matrix4f(newModelView));
 
+            final CameraTransform shipCamera =
+                new CameraTransform(cameraShipSpace.x(), cameraShipSpace.y(), cameraShipSpace.z());
+
             // Uniforms of this ship, then the world's back
             final GpuBufferSlice worldUniforms = uniformAccessor.vs$getUniformData();
             uniformAccessor.vs$setHasUpdatedThisFrame(false);
-            uniformBufferManager.update(newMatrices, shipFog);
+            uniformBufferManager.update(newMatrices, shipFog, shipCamera);
             final GpuBufferSlice shipUniforms = uniformBufferManager.getUniformBuffer();
             uniformAccessor.vs$setUniformData(worldUniforms);
             uniformAccessor.vs$setHasUpdatedThisFrame(true);
@@ -117,7 +120,7 @@ public class SodiumCompat {
 
             try {
                 chunkRenderer.render(newMatrices, renderList, pass,
-                    new CameraTransform(cameraShipSpace.x(), cameraShipSpace.y(), cameraShipSpace.z()), shipFog,
+                    shipCamera, shipFog,
                     worldRendererAccessor.vs$getUseTranslucencySorting(), renderPass, terrainSampler, shipUniforms,
                     uniformBufferManager.getSectionTimeInfo(), stage);
             } finally {
