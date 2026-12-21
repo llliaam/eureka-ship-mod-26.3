@@ -171,3 +171,24 @@ Run on a copy of the private server's setup (same mods and config, new world, lo
 - `VSTester moved while colliding with unloaded ships!` is logged for a few ticks right after assembly; it is an existing VS2 message.
 - `/stop` typed before the first tick ends fails with an NPE in `Commands`. Same without VS2, so it is not from the port.
 - Not tested yet: C2ME (not installed on the server), two players, Iris.
+
+## Eureka port (Phase 3), 2026-12-21
+Source: Eureka release/1.7.0 `1eb5bc11`, built against the VS2 jar of this port. Every Eureka feature is ported except the Ponder scenes: Ponder comes with Create, which has no 26.3 release. Their sources stay in the repo, uncompiled.
+- `onRemove`: its vanilla successor `affectNeighborsAfterRemoval` only runs when the block type changes and neighbours are updated, while `onPlace` still runs for property changes. The balloon, floater, anchor and helm counters of a ship would drift. A small mixin (`LevelChunkMixin`) calls Eureka's blocks at the place where 1.20.1 called `onRemove`.
+- Fuel: burn times are data driven in 26.3 (`COOKING_FUEL` component). They are read as a plain furnace would, on the server. Coal 1600, stick 100, lava bucket 20000, as in 1.20.1. Client-side checks only ask whether the item is a fuel.
+- Engine contents: vanilla now drops the contents of any removed container. The engine opts out, because Eureka drops its fuel itself and only when a player breaks it.
+- Engine and helm screens: no darkened background and no item tooltips, because the 1.20.1 screens did not call either. 26.3 does both by default.
+- Helm wheel: drawn without ambient occlusion with the light and shading of its position. The wheel models are looked up on every frame instead of once, so a resource reload no longer leaves stale models.
+- Standing at the helm: set in the player's render state (`AvatarRendererMixin`), because 26.3 models no longer see the entity.
+- `assemble_blacklist`: `#tall_flowers` is gone and `#flowers` now contains the spore blossom. Flowers that no other listed tag covers are listed by name, so the same 1.20.1 blocks are excluded. New 26.3 blocks follow the listed vanilla tags.
+- Recipe advancements: their item conditions use a key that 1.20.1 already ignored ("item", "tag" instead of "items"), so they unlock on the first item picked up. Kept as is.
+- Dev runs load the VS2 jar through `fabric.addMods`; on the classpath its bundled log4j hides the game's.
+- VS2 fix found here: since 1.20.2 entities are only sent when their chunk is in the player's view, which never holds in the shipyard. Seats never reached the client, so helms could not be used. `MixinChunkMap$TrackedEntity` skips that check for entities on ships.
+
+### Eureka in-game test on the server copy
+Dedicated server with all server mods, one client with Sodium 0.9.2, temporary driver (not committed).
+- 32 recipes, 6 advancements, 29 blocks with loot tables, tags and flammability loaded; no model or texture warnings from Eureka.
+- Helm assembles the ship. The player sits at the helm, rises with the balloons, sails and turns with the engine burning coal. Helm and engine screens draw correctly.
+- Redstone on the anchor and floater, and removing a balloon, change the counters correctly.
+- After a server restart: same ship, position, counters and fuel; steering works; disassembly puts all 54 blocks back in the world and removes the ship.
+- Not tested yet (Phase 4): crafting by hand, cruise, align button, descending, retro_helms pack, Iris, two players, C2ME.
