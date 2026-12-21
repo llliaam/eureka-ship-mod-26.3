@@ -162,3 +162,12 @@ Automated with a temporary dev-only driver (not committed): create a world, asse
 - Vanilla renderer: ship assembles, falls with physics, lands on terrain (server and client positions agree), renders with block entity (chest) and water. After reopening, the ship is still there at the same spot and loads on the client.
 - With Sodium 0.9.2: same results, ship renders through the Sodium path.
 - Note (unchanged vs-core behaviour, not a port issue): ships only load on a client within vs-core's ship load range of the player; a ship ~130 blocks away loaded once the player came closer.
+
+## Dedicated server test, 2026-12-21
+Run on a copy of the private server's setup (same mods and config, new world, localhost only), with a client that has the same mods.
+- Server starts and stops normally with VS2 next to all 26 server mods (Lithium 0.26.6, Krypton, ServerCore, FerriteCore, Terralith, Tectonic, Simple Voice Chat, Waystones, Traveler's Backpack, ...). The 94 mixin targets that exist on a dedicated server all load without errors.
+- Ship assembled on the server, fell, landed in sync with the client. After a server restart it was at the same place with all 28 blocks. The client of the second round also had Sodium 0.9.2.
+- Fixed: Kotlin 2.5 targeting JVM 25 compiles `when (x) { is A -> ... }` to an invokedynamic type switch that loads every listed class. `VsApiImpl.getShipWorld` names `ClientLevel`, which crashed the dedicated server on the first ship packet. The build now uses `-Xwhen-expressions=inline` (instanceof chains, as in 1.20.1). Eureka needs the same option.
+- `VSTester moved while colliding with unloaded ships!` is logged for a few ticks right after assembly; it is an existing VS2 message.
+- `/stop` typed before the first tick ends fails with an NPE in `Commands`. Same without VS2, so it is not from the port.
+- Not tested yet: C2ME (not installed on the server), two players, Iris.

@@ -82,6 +82,10 @@ subprojects {
         compilerOptions {
             jvmTarget = JvmTarget.JVM_25
             optIn.add("org.valkyrienskies.core.api.VsBeta")
+            // For JVM 21+ Kotlin compiles `when (x) { is A -> ...; is B -> ... }` to an invokedynamic type switch, which
+            // loads every listed class at once. Checks that name client classes then crash a dedicated server, so keep
+            // the instanceof chains that 1.20.1 had.
+            freeCompilerArgs.add("-Xwhen-expressions=inline")
         }
     }
 }
