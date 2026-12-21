@@ -8,6 +8,11 @@ loom {
             sourceSet("main", ":common")
         }
     }
+
+    // Load the VS2 jar as a mod like a normal game does. On the classpath its bundled libraries would hide the game's.
+    runs.configureEach {
+        vmArg "-Dfabric.addMods=${rootProject.ext.vs2Jar}"
+    }
 }
 
 configurations {
@@ -20,7 +25,7 @@ dependencies {
 
     implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
     implementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${rootProject.fcap_version}"
-    implementation files(rootProject.ext.vs2Jar)
+    compileOnly files(rootProject.ext.vs2Jar)
 }
 
 processResources {
