@@ -45,3 +45,6 @@ jar {
         exclude "META-INF/MANIFEST.MF"
     }
 }
+
+// The Jackson annotations on the ship attachments have to be the ones VS2 uses
+apply from: rootProject.file("gradle/relocate-jackson.gradle")

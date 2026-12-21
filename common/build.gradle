@@ -5,5 +5,7 @@ loom {
 dependencies {
     // Includes vs-core
     compileOnly files(rootProject.ext.vs2Jar)
+    // The VS2 jar has Jackson under org.valkyrienskies.libs.jackson. The fabric jar is relocated to match.
+    compileOnly "com.fasterxml.jackson.core:jackson-annotations:2.14.0"
     compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${rootProject.fcap_version}"
 }
