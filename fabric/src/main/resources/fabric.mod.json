@@ -33,7 +33,7 @@
     "fabric-api": "*"
   },
   "breaks": {
-    "sodium": "<0.9.3",
+    "sodium": "<0.9.2",
     "create": "<6.0.7",
     "computercraft": "<1.115.1"
   },

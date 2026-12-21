@@ -1,5 +1,8 @@
 package org.valkyrienskies.mod.compat;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -45,6 +48,53 @@ public class SodiumCompat {
     public static void onChunkRemoved(final ClientLevel level, final int x, final int z) {
         if (ValkyrienCommonMixinConfigPlugin.getVSRenderer() == VSRenderer.SODIUM) {
             ChunkTrackerHolder.get(level).onChunkStatusRemoved(x, z, ChunkStatus.FLAG_HAS_BLOCK_DATA);
+        }
+    }
+
+    /**
+     * {@code UniformBufferManager.update}. Sodium 0.9.3 added the camera to it. Both forms are supported, because
+     * players need 0.9.2 for some mods (Voxy with Iris 1.11) and Iris 1.12 needs 0.9.3 or newer.
+     */
+    private static void updateUniforms(final UniformBufferManager manager, final ChunkRenderMatrices matrices,
+        final FogParameters fog, final CameraTransform camera) {
+        try {
+            if (UniformUpdate.TAKES_CAMERA) {
+                UniformUpdate.HANDLE.invokeExact(manager, matrices, fog, camera);
+            } else {
+                UniformUpdate.HANDLE.invokeExact(manager, matrices, fog);
+            }
+        } catch (final RuntimeException | Error e) {
+            throw e;
+        } catch (final Throwable e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Separate class, so it is only loaded when Sodium is installed.
+     */
+    private static final class UniformUpdate {
+        private static final boolean TAKES_CAMERA;
+        private static final MethodHandle HANDLE;
+
+        static {
+            final MethodHandles.Lookup lookup = MethodHandles.lookup();
+            MethodHandle handle;
+            boolean takesCamera = true;
+            try {
+                try {
+                    handle = lookup.findVirtual(UniformBufferManager.class, "update", MethodType.methodType(void.class,
+                        ChunkRenderMatrices.class, FogParameters.class, CameraTransform.class));
+                } catch (final NoSuchMethodException e) {
+                    takesCamera = false;
+                    handle = lookup.findVirtual(UniformBufferManager.class, "update", MethodType.methodType(void.class,
+                        ChunkRenderMatrices.class, FogParameters.class));
+                }
+            } catch (final ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+            HANDLE = handle;
+            TAKES_CAMERA = takesCamera;
         }
     }
 
@@ -103,7 +153,7 @@ public class SodiumCompat {
             // Uniforms of this ship, then the world's back
             final GpuBufferSlice worldUniforms = uniformAccessor.vs$getUniformData();
             uniformAccessor.vs$setHasUpdatedThisFrame(false);
-            uniformBufferManager.update(newMatrices, shipFog, shipCamera);
+            updateUniforms(uniformBufferManager, newMatrices, shipFog, shipCamera);
             final GpuBufferSlice shipUniforms = uniformBufferManager.getUniformBuffer();
             uniformAccessor.vs$setUniformData(worldUniforms);
             uniformAccessor.vs$setHasUpdatedThisFrame(true);
