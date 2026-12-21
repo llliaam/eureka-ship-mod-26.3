@@ -5,11 +5,11 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction.Axis
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.tags.TagKey
 import net.minecraft.world.MenuProvider
+import net.minecraft.world.entity.EntitySpawnReason
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
@@ -29,11 +29,11 @@ import org.valkyrienskies.core.api.ships.LoadedServerShip
 import org.valkyrienskies.core.api.util.GameTickOnly
 import org.valkyrienskies.eureka.EurekaBlockEntities
 import org.valkyrienskies.eureka.EurekaConfig
-import org.valkyrienskies.eureka.EurekaMod
 import org.valkyrienskies.eureka.block.ShipHelmBlock
 import org.valkyrienskies.eureka.gui.shiphelm.ShipHelmScreenMenu
 import org.valkyrienskies.eureka.ship.EurekaShipControl
 import org.valkyrienskies.eureka.util.ShipAssembler
+import org.valkyrienskies.eureka.util.eurekaId
 import org.valkyrienskies.mod.common.ValkyrienSkiesMod
 import org.valkyrienskies.mod.common.entity.ShipMountingEntity
 import org.valkyrienskies.mod.common.getLoadedShipManagingPos
@@ -43,7 +43,7 @@ import org.valkyrienskies.mod.mixinducks.world.entity.PlayerDuck
 import org.valkyrienskies.mod.util.logger
 
  var ASSEMBLE_BLACKLIST: TagKey<Block> =
-     TagKey.create(Registries.BLOCK, ResourceLocation(EurekaMod.MOD_ID, "assemble_blacklist"))
+     TagKey.create(Registries.BLOCK, eurekaId("assemble_blacklist"))
 
 class ShipHelmBlockEntity(pos: BlockPos, state: BlockState) :
     BlockEntity(EurekaBlockEntities.SHIP_HELM.get(), pos, state), MenuProvider {
@@ -96,21 +96,21 @@ class ShipHelmBlockEntity(pos: BlockPos, state: BlockState) :
             }
         }
 
-        val entity = ValkyrienSkiesMod.SHIP_MOUNTING_ENTITY_TYPE.create(level)!!.apply {
+        val entity = ValkyrienSkiesMod.SHIP_MOUNTING_ENTITY_TYPE.create(level, EntitySpawnReason.TRIGGERED)!!.apply {
 
             val offset =
                 if (height > 0.15)
                 // when seated, place player 0.1m closer to helm
-                    state.getValue(HorizontalDirectionalBlock.FACING).normal.toDoubles().scale(-0.1).add(.5, height - .5, .5)
+                    state.getValue(HorizontalDirectionalBlock.FACING).unitVec3i.toDoubles().scale(-0.1).add(.5, height - .5, .5)
                 else
                     Vec3(.5, height + 0.1, .5)
 
             val seatEntityPos: Vector3dc = Vector3d(newPos.x + offset.x, newPos.y + offset.y, newPos.z + offset.z)
-            moveTo(seatEntityPos.x(), seatEntityPos.y(), seatEntityPos.z())
+            snapTo(seatEntityPos.x(), seatEntityPos.y(), seatEntityPos.z())
 
             lookAt(
                 EntityAnchorArgument.Anchor.EYES,
-                state.getValue(HORIZONTAL_FACING).normal.toDoubles().add(position())
+                state.getValue(HORIZONTAL_FACING).unitVec3i.toDoubles().add(position())
             )
 
             isController = true
@@ -123,7 +123,7 @@ class ShipHelmBlockEntity(pos: BlockPos, state: BlockState) :
     fun startRiding(player: Player, force: Boolean, blockPos: BlockPos, state: BlockState, level: ServerLevel): Boolean {
         for (i in seats.size - 1 downTo 0) {
             if (!seats[i].isVehicle) {
-                seats[i].kill()
+                seats[i].kill(level)
                 seats.removeAt(i)
             } else if (!seats[i].isAlive) {
                 seats.removeAt(i)
@@ -131,7 +131,7 @@ class ShipHelmBlockEntity(pos: BlockPos, state: BlockState) :
         }
 
         val seat = spawnSeat(blockPos, blockState, level)
-        val ride = player.startRiding(seat, force)
+        val ride = player.startRiding(seat, force, true)
 
         if (ride) {
             control?.seatedPlayer = player
@@ -172,7 +172,7 @@ class ShipHelmBlockEntity(pos: BlockPos, state: BlockState) :
         }
 
         if (builtShip == null) {
-            player.displayClientMessage(Component.translatable("info.vs_eureka.too_big", EurekaConfig.SERVER.maxShipBlocks), true)
+            player.sendOverlayMessage(Component.translatable("info.vs_eureka.too_big", EurekaConfig.SERVER.maxShipBlocks))
             logger.warn("Failed to assemble to large of a ship for ${player.name.string}")
         }
     }
@@ -209,9 +209,10 @@ class ShipHelmBlockEntity(pos: BlockPos, state: BlockState) :
     }
 
     override fun setRemoved() {
-        if (level?.isClientSide == false) {
+        val level = level
+        if (level is ServerLevel) {
             for (i in seats.indices) {
-                seats[i].kill()
+                seats[i].kill(level)
             }
             seats.clear()
         }

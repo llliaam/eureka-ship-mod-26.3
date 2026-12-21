@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateDefinition
 import net.minecraft.world.level.block.state.properties.BlockStateProperties.POWER
 import net.minecraft.world.level.material.MapColor
+import net.minecraft.world.level.redstone.Orientation
 import org.valkyrienskies.core.api.VsBeta
 import org.valkyrienskies.core.api.util.GameTickOnly
 import org.valkyrienskies.eureka.api.EurekaApi
@@ -23,7 +24,7 @@ import org.valkyrienskies.mod.common.getShipManagingPos
 open class FloaterBlock @JvmOverloads constructor(
     properties: Properties = defaultProperties(),
     val strength: Int = 1
-) : Block(properties), SignalControlled {
+) : Block(properties), SignalControlled, RemovalListener {
 
     companion object {
         @JvmStatic
@@ -60,10 +61,10 @@ open class FloaterBlock @JvmOverloads constructor(
         level: Level,
         pos: BlockPos,
         block: Block,
-        fromPos: BlockPos,
+        orientation: Orientation?,
         isMoving: Boolean
     ) {
-        super.neighborChanged(state, level, pos, block, fromPos, isMoving)
+        super.neighborChanged(state, level, pos, block, orientation, isMoving)
         updateSignal(state, level, pos)
     }
 
@@ -82,11 +83,7 @@ open class FloaterBlock @JvmOverloads constructor(
     }
 
     @OptIn(GameTickOnly::class, VsBeta::class)
-    override fun onRemove(state: BlockState, level: Level, pos: BlockPos, newState: BlockState, isMoving: Boolean) {
-        super.onRemove(state, level, pos, newState, isMoving)
-
-        if (level.isClientSide) return
-        level as ServerLevel
+    override fun onRemoved(state: BlockState, level: ServerLevel, pos: BlockPos, newState: BlockState) {
         // Power changes are handled in updateSignal
         if (newState.block == this) return
 

@@ -5,7 +5,7 @@ import net.minecraft.resources.ResourceKey
 import org.valkyrienskies.eureka.services.DeferredRegisterBackend
 import java.util.ServiceLoader
 
-interface DeferredRegister<T> : Iterable<RegistrySupplier<T>> {
+interface DeferredRegister<T : Any> : Iterable<RegistrySupplier<T>> {
 
     fun <I : T> register(name: String, builder: () -> I): RegistrySupplier<I>
     fun applyAll()
@@ -13,7 +13,7 @@ interface DeferredRegister<T> : Iterable<RegistrySupplier<T>> {
     companion object {
         private val backend: DeferredRegisterBackend = load()
 
-        fun <T> create(id: String, registry: ResourceKey<Registry<T>>): DeferredRegister<T> =
+        fun <T : Any> create(id: String, registry: ResourceKey<Registry<T>>): DeferredRegister<T> =
             backend.makeDeferredRegister(id, registry)
 
         private fun load(): DeferredRegisterBackend =

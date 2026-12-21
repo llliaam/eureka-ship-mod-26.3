@@ -8,7 +8,7 @@ import org.valkyrienskies.eureka.registry.FuelRegistry
 
 class FuelSlot(container: Container, slot: Int, x: Int, y: Int) : Slot(container, slot, x, y) {
     override fun mayPlace(stack: ItemStack): Boolean {
-        return FuelRegistry.INSTANCE.get(stack) > 0 || isBucket(stack)
+        return FuelRegistry.INSTANCE.isFuel(stack) || isBucket(stack)
     }
 
     override fun getMaxStackSize(stack: ItemStack): Int {

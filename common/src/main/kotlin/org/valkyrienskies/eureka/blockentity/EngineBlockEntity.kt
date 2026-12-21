@@ -1,16 +1,18 @@
 package org.valkyrienskies.eureka.blockentity
 
+import kotlin.math.ceil
+import kotlin.math.max
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.core.NonNullList
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.ContainerHelper
 import net.minecraft.world.WorldlyContainer
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.entity.player.StackedContents
+import net.minecraft.world.entity.player.StackedItemContents
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.StackedContentsCompatible
 import net.minecraft.world.item.ItemStack
@@ -18,6 +20,8 @@ import net.minecraft.world.level.block.entity.BaseContainerBlockEntity
 import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.material.Fluid
+import net.minecraft.world.level.storage.ValueInput
+import net.minecraft.world.level.storage.ValueOutput
 import org.joml.Math.lerp
 import org.joml.Math.min
 import org.valkyrienskies.core.api.ships.LoadedServerShip
@@ -33,8 +37,6 @@ import org.valkyrienskies.eureka.registry.FuelRegistry
 import org.valkyrienskies.eureka.ship.EurekaShipControl
 import org.valkyrienskies.eureka.util.KtContainerData
 import org.valkyrienskies.mod.common.getLoadedShipManagingPos
-import kotlin.math.ceil
-import kotlin.math.max
 
 open class EngineBlockEntity(type: BlockEntityType<*>, pos: BlockPos, state: BlockState) :
     BaseContainerBlockEntity(type, pos, state),
@@ -194,8 +196,9 @@ open class EngineBlockEntity(type: BlockEntityType<*>, pos: BlockPos, state: Blo
         fuelTotal = max(lastFuelValue, EurekaConfig.SERVER.engineMinCapacity)
 
         // Handle items like lava buckets
-        if (fuel.item.hasCraftingRemainingItem()) {
-            fuel = ItemStack(fuel.item.craftingRemainingItem!!, 1)
+        val remainder = fuel.item.craftingRemainder
+        if (remainder != null) {
+            fuel = remainder.create()
         } else {
             removeItem(0, 1)
         }
@@ -276,23 +279,33 @@ open class EngineBlockEntity(type: BlockEntityType<*>, pos: BlockPos, state: Blo
     private fun scaleEngineCooling(value: Float): Float =
         (this.heat * EurekaConfig.SERVER.engineHeatChangeExponent + 1f) * value
 
-    override fun saveAdditional(tag: CompoundTag) {
-        tag.put("FuelSlot", fuel.save(CompoundTag()))
-        tag.putInt("FuelLeft", fuelLeft)
-        tag.putInt("PrevFuelTotal", fuelTotal)
-        tag.putFloat("Heat", heat)
-        super.saveAdditional(tag)
+    override fun saveAdditional(output: ValueOutput) {
+        output.store("FuelSlot", ItemStack.OPTIONAL_CODEC, fuel)
+        output.putInt("FuelLeft", fuelLeft)
+        output.putInt("PrevFuelTotal", fuelTotal)
+        output.putFloat("Heat", heat)
+        super.saveAdditional(output)
     }
 
-    override fun load(compoundTag: CompoundTag) {
-        fuel = ItemStack.of(compoundTag.getCompound("FuelSlot"))
-        fuelLeft = compoundTag.getInt("FuelLeft")
-        fuelTotal = compoundTag.getInt("PrevFuelTotal")
-        heat = compoundTag.getFloat("Heat")
-        super.load(compoundTag)
+    override fun loadAdditional(input: ValueInput) {
+        fuel = input.read("FuelSlot", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY)
+        fuelLeft = input.getIntOr("FuelLeft", 0)
+        fuelTotal = input.getIntOr("PrevFuelTotal", 0)
+        heat = input.getFloatOr("Heat", 0f)
+        super.loadAdditional(input)
     }
 
     // region Container Stuff
+    // Vanilla now drops the contents of every container that gets removed. Engines only drop their fuel when a player
+    // breaks them, see EngineBlock.playerWillDestroy
+    override fun preRemoveSideEffects(pos: BlockPos, state: BlockState) {}
+
+    override fun getItems(): NonNullList<ItemStack> = NonNullList.of(ItemStack.EMPTY, fuel)
+
+    override fun setItems(items: NonNullList<ItemStack>) {
+        fuel = items[0]
+    }
+
     override fun clearContent() {
         fuel = ItemStack.EMPTY
     }
@@ -331,11 +344,11 @@ open class EngineBlockEntity(type: BlockEntityType<*>, pos: BlockPos, state: Blo
 
     override fun canTakeItemThroughFace(index: Int, stack: ItemStack, direction: Direction): Boolean =
         // Allow extraction from slot 0 (fuel slot) when the hopper is below the block entity
-        index == 0 && direction == Direction.DOWN && !fuel.isEmpty && FuelRegistry.INSTANCE.get(fuel) <= 0
+        index == 0 && direction == Direction.DOWN && !fuel.isEmpty && !FuelRegistry.INSTANCE.isFuel(fuel)
 
     override fun canPlaceItem(index: Int, stack: ItemStack): Boolean =
-        index == 0 && FuelRegistry.INSTANCE.get(stack) > 0
+        index == 0 && FuelRegistry.INSTANCE.isFuel(stack)
 
-    override fun fillStackedContents(helper: StackedContents) = helper.accountStack(fuel)
+    override fun fillStackedContents(helper: StackedItemContents) = helper.accountStack(fuel)
     // endregion Container Stuff
 }

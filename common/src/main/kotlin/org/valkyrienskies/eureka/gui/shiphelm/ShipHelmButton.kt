@@ -1,10 +1,10 @@
 package org.valkyrienskies.eureka.gui.shiphelm
 
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
-import net.minecraft.client.renderer.GameRenderer
+import net.minecraft.client.input.MouseButtonEvent
+import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
 
@@ -17,26 +17,18 @@ class ShipHelmButton(x: Int, y: Int, text: Component, private val font: Font, on
         active = true
     }
 
-    override fun renderWidget(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTicks: Float) {
+    override fun extractContents(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTicks: Float) {
         if (!isHovered) isPressed = false
 
-        RenderSystem.setShader { GameRenderer.getPositionTexShader() }
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f)
-        RenderSystem.setShaderTexture(0, ShipHelmScreen.TEXTURE)
-
-        RenderSystem.enableBlend()
-        RenderSystem.defaultBlendFunc()
-        RenderSystem.enableDepthTest()
-
         if (this.isPressed || !this.active) {
-            guiGraphics.blit(ShipHelmScreen.TEXTURE, x, y, BUTTON_P_X, BUTTON_P_Y, width, height)
+            blit(guiGraphics, BUTTON_P_X, BUTTON_P_Y)
         } else if (this.isHovered) {
-            guiGraphics.blit(ShipHelmScreen.TEXTURE, x, y, BUTTON_H_X, BUTTON_H_Y, width, height)
+            blit(guiGraphics, BUTTON_H_X, BUTTON_H_Y)
         }
 
-        val color = 0x404040
+        val color = 0xFF404040.toInt()
         val formattedCharSequence: FormattedCharSequence = message.visualOrderText
-        guiGraphics.drawString(
+        guiGraphics.text(
             font,
             formattedCharSequence,
             ((x + width / 2) - font.width(formattedCharSequence) / 2),
@@ -46,12 +38,18 @@ class ShipHelmButton(x: Int, y: Int, text: Component, private val font: Font, on
         )
     }
 
-    override fun onClick(mouseX: Double, mouseY: Double) {
-        isPressed = true
-        super.onClick(mouseX, mouseY)
+    private fun blit(guiGraphics: GuiGraphicsExtractor, u: Int, v: Int) {
+        guiGraphics.blit(
+            RenderPipelines.GUI_TEXTURED, ShipHelmScreen.TEXTURE, x, y, u.toFloat(), v.toFloat(), width, height, 256, 256
+        )
     }
 
-    override fun onRelease(mouseX: Double, mouseY: Double) {
+    override fun onClick(event: MouseButtonEvent, doubleClick: Boolean) {
+        isPressed = true
+        super.onClick(event, doubleClick)
+    }
+
+    override fun onRelease(event: MouseButtonEvent) {
         isPressed = false
     }
 

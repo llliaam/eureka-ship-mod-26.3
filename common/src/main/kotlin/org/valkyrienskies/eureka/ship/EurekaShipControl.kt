@@ -387,7 +387,7 @@ class EurekaShipControl : ShipPhysicsListener, ServerTickListener {
 
     @OptIn(PhysTickOnly::class)
     private fun getPlayerControlledBanking(control: ControlData, physShip: PhysShip, moiTensor: Matrix3dc, strength: Double): Vector3d {
-        val rotationVector = control.seatInDirection.normal.toJOMLD()
+        val rotationVector = control.seatInDirection.unitVec3i.toJOMLD()
         physShip.transform.shipToWorldRotation.transform(rotationVector)
         rotationVector.y = 0.0
         rotationVector.mul(strength * 1.5)
@@ -409,7 +409,7 @@ class EurekaShipControl : ShipPhysicsListener, ServerTickListener {
         val vel: Vector3dc = physShip.velocity
 
         // region Player controlled forward and backward thrust
-        val forwardVector = control.seatInDirection.normal.toJOMLD()
+        val forwardVector = control.seatInDirection.unitVec3i.toJOMLD()
         physShip.transform.shipToWorldRotation.transform(forwardVector)
         forwardVector.normalize()
 
@@ -470,7 +470,7 @@ class EurekaShipControl : ShipPhysicsListener, ServerTickListener {
 
     private fun showCruiseStatus() {
         val cruiseKey = if (isCruising) "hud.vs_eureka.start_cruising" else "hud.vs_eureka.stop_cruising"
-        seatedPlayer?.displayClientMessage(Component.translatable(cruiseKey), true)
+        seatedPlayer?.sendOverlayMessage(Component.translatable(cruiseKey))
     }
 
     var powerLinear = 0.0

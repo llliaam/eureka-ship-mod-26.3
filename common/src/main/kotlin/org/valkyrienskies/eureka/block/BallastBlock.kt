@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateDefinition
 import net.minecraft.world.level.block.state.properties.BlockStateProperties.POWER
 import net.minecraft.world.level.material.MapColor
+import net.minecraft.world.level.redstone.Orientation
 import org.valkyrienskies.eureka.api.EurekaApi
 import org.valkyrienskies.eureka.api.SignalControlled
 
@@ -40,10 +41,10 @@ open class BallastBlock @JvmOverloads constructor(
         level: Level,
         pos: BlockPos,
         block: Block,
-        fromPos: BlockPos,
+        orientation: Orientation?,
         isMoving: Boolean
     ) {
-        super.neighborChanged(state, level, pos, block, fromPos, isMoving)
+        super.neighborChanged(state, level, pos, block, orientation, isMoving)
         updateSignal(state, level, pos)
     }
 

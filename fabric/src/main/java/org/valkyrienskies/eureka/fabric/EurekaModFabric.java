@@ -1,28 +1,32 @@
 package org.valkyrienskies.eureka.fabric;
 
-import fuzs.forgeconfigapiport.api.config.v2.ForgeConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
+import java.util.EnumMap;
+import java.util.Map;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.client.model.BakedModelManagerHelper;
-import net.fabricmc.fabric.api.client.model.ModelLoadingRegistry;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
-import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.model.loading.v1.ExtraModelKey;
+import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
+import net.fabricmc.fabric.api.client.model.loading.v1.SimpleUnbakedExtraModel;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.fml.config.ModConfig;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.neoforged.fml.config.ModConfig;
 import org.valkyrienskies.eureka.EurekaBlockEntities;
 import org.valkyrienskies.eureka.EurekaConfig;
 import org.valkyrienskies.eureka.EurekaItems;
 import org.valkyrienskies.eureka.EurekaMod;
-import org.valkyrienskies.eureka.block.IWoodType;
 import org.valkyrienskies.eureka.block.WoodType;
 import org.valkyrienskies.eureka.blockentity.renderer.ShipHelmBlockEntityRenderer;
 import org.valkyrienskies.eureka.blockentity.renderer.WheelModels;
@@ -38,9 +42,9 @@ public class EurekaModFabric implements ModInitializer {
 
         new FuelRegistryImpl();
 
-        ForgeConfigRegistry.INSTANCE.register(EurekaMod.MOD_ID, ModConfig.Type.SERVER, EurekaConfig.INSTANCE.getEUREKA_SPEC(), "valkyrienskies/vs_eureka.toml");
-        fuzs.forgeconfigapiport.api.config.v2.ModConfigEvents.loading(EurekaMod.MOD_ID).register(EurekaConfig.INSTANCE::update);
-        fuzs.forgeconfigapiport.api.config.v2.ModConfigEvents.reloading(EurekaMod.MOD_ID).register(EurekaConfig.INSTANCE::update);
+        ConfigRegistry.INSTANCE.register(EurekaMod.MOD_ID, ModConfig.Type.SERVER, EurekaConfig.INSTANCE.getEUREKA_SPEC(), "valkyrienskies/vs_eureka.toml");
+        ModConfigEvents.loading(EurekaMod.MOD_ID).register(EurekaConfig.INSTANCE::update);
+        ModConfigEvents.reloading(EurekaMod.MOD_ID).register(EurekaConfig.INSTANCE::update);
 
         EurekaMod.init();
         EngineFluidStorage.register();
@@ -57,21 +61,20 @@ public class EurekaModFabric implements ModInitializer {
                     ShipHelmBlockEntityRenderer::new
             );
 
-            ModelLoadingRegistry.INSTANCE.registerModelProvider((manager, out) -> {
-                for (final IWoodType woodType : WoodType.getEntries()) {
-                    out.accept(new ResourceLocation(
-                        EurekaMod.MOD_ID,
-                        "block/" + woodType.getSerializedName().toLowerCase() + "_ship_helm_wheel"
-                    ));
-                }
-            });
+            final Map<WoodType, ExtraModelKey<BlockStateModel>> wheels = new EnumMap<>(WoodType.class);
+            for (final WoodType woodType : WoodType.getEntries()) {
+                wheels.put(woodType, ExtraModelKey.create(() -> woodType.getSerializedName() + " ship helm wheel"));
+            }
+
+            ModelLoadingPlugin.register(context -> wheels.forEach((woodType, key) ->
+                context.addModel(key, SimpleUnbakedExtraModel.blockStateModel(Identifier.fromNamespaceAndPath(
+                    EurekaMod.MOD_ID,
+                    "block/" + woodType.getSerializedName().toLowerCase() + "_ship_helm_wheel"
+                )))
+            ));
 
             WheelModels.INSTANCE.setModelGetter(woodType ->
-                BakedModelManagerHelper.getModel(Minecraft.getInstance().getModelManager(),
-                    new ResourceLocation(
-                            EurekaMod.MOD_ID,
-                            "block/" + woodType.getSerializedName().toLowerCase() + "_ship_helm_wheel"
-                    )));
+                Minecraft.getInstance().getModelManager().getModel(wheels.get(woodType)));
 
             Registry.register(
                 BuiltInRegistries.CREATIVE_MODE_TAB,
@@ -81,8 +84,8 @@ public class EurekaModFabric implements ModInitializer {
 
             ModContainer eureka = FabricLoader.getInstance().getModContainer(EurekaMod.MOD_ID)
                     .orElseThrow(() -> new IllegalStateException("Eureka's ModContainer couldn't be found!"));
-            ResourceLocation packId = new ResourceLocation(EurekaMod.MOD_ID, "retro_helms");
-            ResourceManagerHelper.registerBuiltinResourcePack(packId, eureka, "Eureka retro helms", ResourcePackActivationType.NORMAL);
+            Identifier packId = Identifier.fromNamespaceAndPath(EurekaMod.MOD_ID, "retro_helms");
+            ResourceLoader.registerBuiltinPack(packId, eureka, Component.literal("Eureka retro helms"), PackActivationType.NORMAL);
         }
     }
 }

@@ -1,38 +1,40 @@
 package org.valkyrienskies.eureka.gui.engine
 
-import com.mojang.blaze3d.systems.RenderSystem
-import net.minecraft.client.gui.GuiGraphics
+import kotlin.math.max
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.minecraft.client.renderer.GameRenderer
+import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.tags.FluidTags
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.material.Fluid
 import net.minecraft.world.level.material.Fluids
-import org.valkyrienskies.eureka.EurekaMod
 import org.valkyrienskies.eureka.services.EurekaPlatformHelper
-import kotlin.math.max
+import org.valkyrienskies.eureka.util.eurekaId
 
 class EngineScreen(handler: EngineScreenMenu, playerInventory: Inventory, text: Component) :
     AbstractContainerScreen<EngineScreenMenu>(handler, playerInventory, text) {
 
+    // 1.20.1 did not darken the world behind this screen
+    override fun extractTransparentBackground(graphics: GuiGraphicsExtractor) {}
+
+    // 1.20.1 did not show item tooltips in this screen
+    override fun extractTooltip(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {}
+
     // The texture is 512 so every coord is 2 pixels big
-    override fun renderBg(guiGraphics: GuiGraphics, partialTicks: Float, mouseX: Int, mouseY: Int) {
-        RenderSystem.setShader { GameRenderer.getPositionTexShader() }
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f)
-        RenderSystem.setShaderTexture(0, TEXTURE)
+    override fun extractBackground(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTicks: Float) {
+        super.extractBackground(guiGraphics, mouseX, mouseY, partialTicks)
         val xP = (width - imageWidth) / 2
         val yP = (height - imageHeight) / 2
 
         menu as EngineScreenMenu
 
-        guiGraphics.pose().pushPose()
+        guiGraphics.pose().pushMatrix()
         // This matrix magic is bcs the texture is 512x512 and is 256x256 mc classic (mojank)
-        guiGraphics.pose().translate(xP.toDouble(), yP.toDouble(), 0.0)
-        guiGraphics.pose().scale(2f, 2f, 2F)
+        guiGraphics.pose().translate(xP.toFloat(), yP.toFloat())
+        guiGraphics.pose().scale(2f, 2f)
 
         // Draw the container background
         val (containerX, containerY) = if (menu.heatLevel > 1)
@@ -40,7 +42,7 @@ class EngineScreen(handler: EngineScreenMenu, playerInventory: Inventory, text: 
         else
             Pair(CONTAINER_X, CONTAINER_Y)
 
-        guiGraphics.blit(TEXTURE, FIRE_HOLE_X, FIRE_HOLE_Y, containerX, containerY, FIRE_HOLE_WIDTH, FIRE_HOLE_HEIGHT)
+        blit(guiGraphics, FIRE_HOLE_X, FIRE_HOLE_Y, containerX, containerY, FIRE_HOLE_WIDTH, FIRE_HOLE_HEIGHT)
 
         // region COALS
         // Draw the coal
@@ -50,7 +52,7 @@ class EngineScreen(handler: EngineScreenMenu, playerInventory: Inventory, text: 
             fun coal(xC: Int, yC: Int, heightC: Int, mult: Float) {
                 val drop = (t * mult).toInt()
                 val calcY = FIRE_HOLE_HEIGHT - heightC + drop
-                guiGraphics.blit(TEXTURE, FIRE_HOLE_X, FIRE_HOLE_Y + calcY, xC, yC, COAL_WIDTH, heightC)
+                blit(guiGraphics, FIRE_HOLE_X, FIRE_HOLE_Y + calcY, xC, yC, COAL_WIDTH, heightC)
             }
 
             coal(COAL_4_X, COAL_4_Y, COAL_4_HEIGHT, COAL_4_MULT)
@@ -66,14 +68,18 @@ class EngineScreen(handler: EngineScreenMenu, playerInventory: Inventory, text: 
         else
             Pair(GLASS_X, GLASS_Y)
 
-        guiGraphics.blit(TEXTURE, FIRE_HOLE_X, FIRE_HOLE_Y, glassX, glassY, FIRE_HOLE_WIDTH, FIRE_HOLE_HEIGHT)
+        blit(guiGraphics, FIRE_HOLE_X, FIRE_HOLE_Y, glassX, glassY, FIRE_HOLE_WIDTH, FIRE_HOLE_HEIGHT)
 
         // Draw the inventory
-        guiGraphics.blit(TEXTURE, 0, 0, 0, 0, imageWidth / 2, imageHeight / 2)
-        guiGraphics.pose().popPose()
+        blit(guiGraphics, 0, 0, 0, 0, imageWidth / 2, imageHeight / 2)
+        guiGraphics.pose().popMatrix()
 
         // Gauges for the tanks of addon engines (like a steam engine's water)
         gauges().forEach { gauge -> drawGauge(guiGraphics, xP + gauge.x, yP + GAUGE_Y, gauge) }
+    }
+
+    private fun blit(guiGraphics: GuiGraphicsExtractor, x: Int, y: Int, u: Int, v: Int, width: Int, height: Int) {
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, u.toFloat(), v.toFloat(), width, height, 256, 256)
     }
 
     private class Gauge(val x: Int, val fluid: Fluid, val amount: Int, val capacity: Int)
@@ -87,7 +93,7 @@ class EngineScreen(handler: EngineScreenMenu, playerInventory: Inventory, text: 
         )
     }
 
-    private fun drawGauge(guiGraphics: GuiGraphics, x: Int, y: Int, gauge: Gauge) {
+    private fun drawGauge(guiGraphics: GuiGraphicsExtractor, x: Int, y: Int, gauge: Gauge) {
         // Frame and background
         guiGraphics.fill(x - 1, y - 1, x + GAUGE_WIDTH + 1, y + GAUGE_HEIGHT + 1, 0xFF8B8B8B.toInt())
         guiGraphics.fill(x, y, x + GAUGE_WIDTH, y + GAUGE_HEIGHT, 0xFF1E1E1E.toInt())
@@ -100,14 +106,13 @@ class EngineScreen(handler: EngineScreenMenu, playerInventory: Inventory, text: 
             if (state.isAir) {
                 guiGraphics.fill(x, top, x + GAUGE_WIDTH, y + GAUGE_HEIGHT, 0xFF3F76E4.toInt())
             } else {
-                val sprite = minecraft!!.blockRenderer.blockModelShaper.getParticleIcon(state)
+                val sprite = minecraft.modelManager.blockStateModelSet.getParticleMaterial(state).sprite()
                 val tint = fluidTint(gauge.fluid)
                 guiGraphics.enableScissor(x, top, x + GAUGE_WIDTH, y + GAUGE_HEIGHT)
                 var tileY = y + GAUGE_HEIGHT - 16
                 while (tileY + 16 > top) {
-                    guiGraphics.blit(
-                        x, tileY, 0, 16, 16, sprite,
-                        (tint shr 16 and 0xFF) / 255f, (tint shr 8 and 0xFF) / 255f, (tint and 0xFF) / 255f, 1f
+                    guiGraphics.blitSprite(
+                        RenderPipelines.GUI_TEXTURED, sprite, x, tileY, 16, 16, 0xFF000000.toInt() or tint
                     )
                     tileY -= 16
                 }
@@ -122,8 +127,8 @@ class EngineScreen(handler: EngineScreenMenu, playerInventory: Inventory, text: 
         }
     }
 
-    override fun render(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick)
+    override fun extractRenderState(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick)
 
         val xP = (width - imageWidth) / 2
         val yP = (height - imageHeight) / 2
@@ -140,7 +145,7 @@ class EngineScreen(handler: EngineScreenMenu, playerInventory: Inventory, text: 
             lines.add(fluidName(hovered.fluid))
         }
         lines.add(Component.translatable("gui.vs_eureka.tank_amount", hovered.amount, hovered.capacity))
-        guiGraphics.renderComponentTooltip(font, lines, mouseX, mouseY)
+        guiGraphics.setComponentTooltipForNextFrame(font, lines, mouseX, mouseY)
     }
 
     /**
@@ -159,12 +164,12 @@ class EngineScreen(handler: EngineScreenMenu, playerInventory: Inventory, text: 
         return Component.translatable("fluid.${id.namespace}.${id.path}")
     }
 
-    override fun renderLabels(guiGraphics: GuiGraphics, mouseX: Int, mouseY: Int) {
-        // super.renderLabels(poseStack, mouseX, mouseY)
+    override fun extractLabels(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        // super.extractLabels(guiGraphics, mouseX, mouseY)
     }
 
     companion object { // TEXTURE DATA
-        internal val TEXTURE = ResourceLocation(EurekaMod.MOD_ID, "textures/gui/engine.png")
+        internal val TEXTURE = eurekaId("textures/gui/engine.png")
 
         private const val DEFAULT_WATER_TINT = 0x3F76E4
 

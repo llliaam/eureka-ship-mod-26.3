@@ -1,11 +1,11 @@
 package org.valkyrienskies.eureka
 
 import net.minecraft.core.Registry
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import org.valkyrienskies.core.internal.world.chunks.VsiBlockType
 import org.valkyrienskies.eureka.block.BallastBlock
+import org.valkyrienskies.eureka.util.eurekaId
 import org.valkyrienskies.mod.common.BlockStateInfo
 import org.valkyrienskies.mod.common.BlockStateInfoProvider
 
@@ -31,6 +31,6 @@ object EurekaWeights : BlockStateInfoProvider {
     }
 
     fun register() {
-        Registry.register(BlockStateInfo.REGISTRY, ResourceLocation(EurekaMod.MOD_ID, "ballast"), this)
+        Registry.register(BlockStateInfo.REGISTRY, eurekaId("ballast"), this)
     }
 }

@@ -1,17 +1,16 @@
 package org.valkyrienskies.eureka.gui.shiphelm
 
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.minecraft.client.renderer.GameRenderer
+import net.minecraft.client.input.MouseButtonEvent
+import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.network.chat.Component
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.phys.BlockHitResult
 import org.valkyrienskies.core.api.ships.Ship
 import org.valkyrienskies.eureka.EurekaConfig
-import org.valkyrienskies.eureka.EurekaMod
+import org.valkyrienskies.eureka.util.eurekaId
 import org.valkyrienskies.mod.common.getShipManagingPos
 
 class ShipHelmScreen(handler: ShipHelmScreenMenu, playerInventory: Inventory, text: Component) :
@@ -73,18 +72,19 @@ class ShipHelmScreen(handler: ShipHelmScreenMenu, playerInventory: Inventory, te
         alignButton.active = disassembleButton.active
     }
 
-    override fun renderBg(guiGraphics: GuiGraphics, partialTicks: Float, mouseX: Int, mouseY: Int) {
+    // 1.20.1 did not darken the world behind this screen
+    override fun extractTransparentBackground(graphics: GuiGraphicsExtractor) {}
+
+    override fun extractBackground(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTicks: Float) {
+        super.extractBackground(guiGraphics, mouseX, mouseY, partialTicks)
         updateButtons()
 
-        RenderSystem.setShader { GameRenderer.getPositionTexShader() }
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f)
-        RenderSystem.setShaderTexture(0, TEXTURE)
         val x = (width - imageWidth) / 2
         val y = (height - imageHeight) / 2
-        guiGraphics.blit(TEXTURE, x, y, 0, 0, imageWidth, imageHeight)
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, 0f, 0f, imageWidth, imageHeight, 256, 256)
     }
 
-    override fun renderLabels(guiGraphics: GuiGraphics, i: Int, j: Int) {
+    override fun extractLabels(guiGraphics: GuiGraphicsExtractor, i: Int, j: Int) {
         if (this.menu.aligning) {
             alignButton.message = ALIGNING_TEXT
             alignButton.active = false
@@ -95,20 +95,20 @@ class ShipHelmScreen(handler: ShipHelmScreenMenu, playerInventory: Inventory, te
 
         // TODO render stats
         if (ship == null) return
-        ship!!.slug?.let { guiGraphics.drawString(font, it, titleLabelX, titleLabelY, 0x404040, false) }
-        guiGraphics.drawString(font, String.format("%.2f", ship!!.velocity.length()) + "m/s", 8, 25, 0x404040, false)
+        ship!!.slug?.let { guiGraphics.text(font, it, titleLabelX, titleLabelY, 0xFF404040.toInt(), false) }
+        guiGraphics.text(font, String.format("%.2f", ship!!.velocity.length()) + "m/s", 8, 25, 0xFF404040.toInt(), false)
     }
 
     // mojank doesn't check mouse release for their widgets for some reason
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int): Boolean {
+    override fun mouseReleased(event: MouseButtonEvent): Boolean {
         isDragging = false
-        if (getChildAt(mouseX, mouseY).filter { it.mouseReleased(mouseX, mouseY, button) }.isPresent) return true
+        if (getChildAt(event.x(), event.y()).filter { it.mouseReleased(event) }.isPresent) return true
 
-        return super.mouseReleased(mouseX, mouseY, button)
+        return super.mouseReleased(event)
     }
 
     companion object { // TEXTURE DATA
-        internal val TEXTURE = ResourceLocation(EurekaMod.MOD_ID, "textures/gui/ship_helm.png")
+        internal val TEXTURE = eurekaId("textures/gui/ship_helm.png")
 
         private const val BUTTON_1_X = 10
         private const val BUTTON_1_Y = 73

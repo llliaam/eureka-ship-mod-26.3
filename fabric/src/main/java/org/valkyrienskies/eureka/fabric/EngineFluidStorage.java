@@ -55,7 +55,7 @@ public final class EngineFluidStorage {
 
         @Override
         public long insert(final FluidVariant resource, final long maxAmount, final TransactionContext transaction) {
-            if (resource.isBlank() || resource.hasNbt()) {
+            if (resource.isBlank() || resource.hasComponents()) {
                 return 0;
             }
             final int mb = (int) Math.min(maxAmount / DROPLETS_PER_MB, Integer.MAX_VALUE);
@@ -100,7 +100,7 @@ public final class EngineFluidStorage {
 
         @Override
         public long insert(final FluidVariant resource, final long maxAmount, final TransactionContext transaction) {
-            if (resource.isBlank() || resource.hasNbt()) {
+            if (resource.isBlank() || resource.hasComponents()) {
                 return 0;
             }
             final int mb = (int) Math.min(maxAmount / DROPLETS_PER_MB, Integer.MAX_VALUE);

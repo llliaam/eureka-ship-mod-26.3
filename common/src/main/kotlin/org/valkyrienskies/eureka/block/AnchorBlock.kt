@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateDefinition
 import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.material.MapColor
+import net.minecraft.world.level.redstone.Orientation
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
 import org.valkyrienskies.core.api.VsBeta
@@ -23,8 +24,14 @@ import org.valkyrienskies.eureka.util.RotShapes
 import org.valkyrienskies.mod.common.getLoadedShipManagingPos
 import org.valkyrienskies.mod.common.getShipManagingPos
 
-class AnchorBlock :
-    HorizontalDirectionalBlock(Properties.of().mapColor(MapColor.METAL).strength(5.0f, 6.0f).sound(SoundType.ANVIL)) {
+class AnchorBlock(properties: Properties = defaultProperties()) :
+    HorizontalDirectionalBlock(properties), RemovalListener {
+
+    companion object {
+        @JvmStatic
+        fun defaultProperties(): Properties =
+            Properties.of().mapColor(MapColor.METAL).strength(5.0f, 6.0f).sound(SoundType.ANVIL)
+    }
 
     val ANCHOR_BOTTOM = RotShapes.box(2.0, 2.0, 14.0, 14.0, 4.0, 16.0)
     val ANCHOR_ROD = RotShapes.box(7.0, 2.0, 14.0, 9.0, 24.0, 16.0)
@@ -62,7 +69,7 @@ class AnchorBlock :
         level: Level,
         pos: BlockPos,
         block: Block,
-        fromPos: BlockPos,
+        orientation: Orientation?,
         isMoving: Boolean
     ) {
         if (level.isClientSide) return
@@ -73,7 +80,7 @@ class AnchorBlock :
         if (bl != prevBl)
             level.setBlock(pos, state.setValue(BlockStateProperties.POWERED, bl), 11)
 
-        super.neighborChanged(state, level, pos, block, fromPos, isMoving)
+        super.neighborChanged(state, level, pos, block, orientation, isMoving)
     }
 
     @OptIn(GameTickOnly::class)
@@ -94,12 +101,7 @@ class AnchorBlock :
     }
 
     @OptIn(VsBeta::class, GameTickOnly::class)
-    override fun onRemove(state: BlockState, level: Level, pos: BlockPos, newState: BlockState, isMoving: Boolean) {
-        super.onRemove(state, level, pos, newState, isMoving)
-
-        if (level.isClientSide) return
-        level as ServerLevel
-
+    override fun onRemoved(state: BlockState, level: ServerLevel, pos: BlockPos, newState: BlockState) {
         val bl = state.getValue(BlockStateProperties.POWERED)
 
         val ship = level.getLoadedShipManagingPos(pos) ?: level.getShipManagingPos(pos) ?: return

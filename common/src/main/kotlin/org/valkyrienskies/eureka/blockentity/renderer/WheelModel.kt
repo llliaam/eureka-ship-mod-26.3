@@ -1,72 +1,50 @@
 package org.valkyrienskies.eureka.blockentity.renderer
 
-import com.google.common.collect.ImmutableMap
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.client.renderer.RenderType
-import net.minecraft.client.resources.model.BakedModel
+import net.minecraft.client.renderer.SubmitNodeCollector
+import net.minecraft.client.renderer.block.ModelBlockRenderer
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart
+import net.minecraft.client.renderer.rendertype.RenderTypes
 import net.minecraft.util.RandomSource
-import net.minecraft.world.level.block.entity.BlockEntity
-import net.minecraft.world.level.block.state.StateHolder
-import net.minecraft.world.level.block.state.properties.EnumProperty
-import org.valkyrienskies.eureka.block.IWoodType
 import org.valkyrienskies.eureka.block.ShipHelmBlock
 import org.valkyrienskies.eureka.block.WoodType
 import java.util.function.Function
 
-// OK so what dis does im making mc happy about states
-// WheelModels has many states (wood type)
-// WheelModel has 1 woodtype and represents 1 state
-// In the mixin it gets queued and abused
+// The wheel models belong to no block state: the loader module loads one extra model per wood type
 object WheelModels {
-    private val mc get() = Minecraft.getInstance()
-    private val property = EnumProperty.create("wood", WoodType::class.java)
-    private val random = RandomSource.create()
+    private var getter: (WoodType) -> BlockStateModel? = { throw IllegalStateException("Getter not set") }
 
-    private val models by lazy { property.possibleValues.associateWith { WheelModel(it) } }
-
-    fun render(
-        matrixStack: PoseStack,
-        blockEntity: BlockEntity,
-        buffer: MultiBufferSource,
-        combinedLight: Int,
-        combinedOverlay: Int
-    ) {
-        val level = blockEntity.level ?: return
-        val blockState = blockEntity.blockState
-        val woodType = (blockState.block as ShipHelmBlock).woodType
+    fun submit(matrixStack: PoseStack, state: ShipHelmRenderState, collector: SubmitNodeCollector) {
+        val wheel = state.wheel
+        val blockState = wheel.blockState
+        val block = blockState.block as? ShipHelmBlock ?: return
+        val model = getter(block.woodType as WoodType) ?: return
+        val seed = blockState.getSeed(wheel.blockPos)
 
         matrixStack.pushPose()
         // Model isn't centered calculated and need to use 0.625 on y and z 0.25
         matrixStack.translate(-0.5, -0.625, -0.25)
 
-        val blockPos = blockEntity.blockPos
-        mc.blockRenderer.modelRenderer.tesselateWithoutAO(
-            level,
-            models[woodType]!!.model,
-            blockState,
-            blockPos,
-            matrixStack,
-            buffer.getBuffer(RenderType.cutout()),
-            true,
-            random,
-            blockState.getSeed(blockPos),
-            combinedOverlay
-        )
+        // Lit and shaded like a block in the world, without ambient occlusion
+        collector.submitCustomGeometry(matrixStack, RenderTypes.cutoutMovingBlock()) { pose, buffer ->
+            ModelBlockRenderer(false, true, Minecraft.getInstance().blockColors).tesselateBlock(
+                { _, _, _, quad, instance -> buffer.putBakedQuad(pose, quad, instance) },
+                0f, 0f, 0f, wheel, wheel.blockPos, blockState, model, seed
+            )
+        }
+
+        state.breakProgress?.let { breaking ->
+            val parts = mutableListOf<BlockStateModelPart>()
+            model.collectParts(RandomSource.create(seed), parts)
+            collector.submitBreakingBlockModel(matrixStack, parts, breaking.progress(), false)
+        }
 
         matrixStack.popPose()
     }
 
-    fun setModelGetter(getter: Function<IWoodType, BakedModel>) {
-        models.values.forEach { it.getter = getter::apply }
-    }
-
-    class WheelModel(type: WoodType) :
-        StateHolder<WheelModels, WheelModel>(WheelModels, ImmutableMap.of(property, type), null) {
-
-        var getter: (IWoodType) -> BakedModel = { throw IllegalStateException("Getter not set") }
-
-        val model by lazy { getter(type) }
+    fun setModelGetter(getter: Function<WoodType, BlockStateModel?>) {
+        this.getter = getter::apply
     }
 }

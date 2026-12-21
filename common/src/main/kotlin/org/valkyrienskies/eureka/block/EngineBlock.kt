@@ -6,7 +6,6 @@ import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
 import net.minecraft.util.RandomSource
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Player
@@ -52,12 +51,11 @@ open class EngineBlock @JvmOverloads constructor(
     override fun newBlockEntity(blockPos: BlockPos, state: BlockState): BlockEntity? =
         EngineBlockEntity(blockPos, state)
 
-    override fun use(
+    override fun useWithoutItem(
         state: BlockState,
         level: Level,
         pos: BlockPos,
         player: Player,
-        hand: InteractionHand,
         blockHitResult: BlockHitResult
     ): InteractionResult {
         if (level.isClientSide) return InteractionResult.SUCCESS
@@ -116,7 +114,7 @@ open class EngineBlock @JvmOverloads constructor(
         level.addParticle(ParticleTypes.FLAME, d + i, e + j, f + k, 0.0, 0.0, 0.0)
     }
 
-    override fun <T : BlockEntity?> getTicker(
+    override fun <T : BlockEntity> getTicker(
         level: Level,
         state: BlockState,
         type: BlockEntityType<T>
@@ -127,7 +125,7 @@ open class EngineBlock @JvmOverloads constructor(
         }
     }
 
-    override fun playerWillDestroy(level: Level, pos: BlockPos, state: BlockState, player: Player) {
+    override fun playerWillDestroy(level: Level, pos: BlockPos, state: BlockState, player: Player): BlockState {
         if (!level.isClientSide) {
             val blockEntity = level.getBlockEntity(pos) as? EngineBlockEntity
 
@@ -137,6 +135,6 @@ open class EngineBlock @JvmOverloads constructor(
             }
         }
 
-        super.playerWillDestroy(level, pos, state, player)
+        return super.playerWillDestroy(level, pos, state, player)
     }
 }

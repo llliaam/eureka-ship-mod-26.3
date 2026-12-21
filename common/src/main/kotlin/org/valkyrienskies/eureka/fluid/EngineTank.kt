@@ -1,10 +1,11 @@
 package org.valkyrienskies.eureka.fluid
 
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.nbt.CompoundTag
-import net.minecraft.resources.ResourceLocation
+import net.minecraft.resources.Identifier
 import net.minecraft.world.level.material.Fluid
 import net.minecraft.world.level.material.Fluids
+import net.minecraft.world.level.storage.ValueInput
+import net.minecraft.world.level.storage.ValueOutput
 
 /**
  * A loader independent fluid tank in mB, used by engines. The platform code exposes it to pipes
@@ -59,17 +60,15 @@ class EngineTank(
         amount = mb.coerceAtLeast(0)
     }
 
-    fun save(tag: CompoundTag, key: String) {
-        val t = CompoundTag()
+    fun save(output: ValueOutput, key: String) {
+        val t = output.child(key)
         t.putString("Fluid", BuiltInRegistries.FLUID.getKey(fluid).toString())
         t.putInt("Amount", amount)
-        tag.put(key, t)
     }
 
-    fun load(tag: CompoundTag, key: String) {
-        if (!tag.contains(key)) return setState(Fluids.EMPTY, 0)
-        val t = tag.getCompound(key)
-        val id = ResourceLocation.tryParse(t.getString("Fluid")) ?: return setState(Fluids.EMPTY, 0)
-        setState(BuiltInRegistries.FLUID.get(id), t.getInt("Amount"))
+    fun load(input: ValueInput, key: String) {
+        val t = input.child(key).orElse(null) ?: return setState(Fluids.EMPTY, 0)
+        val id = Identifier.tryParse(t.getStringOr("Fluid", "")) ?: return setState(Fluids.EMPTY, 0)
+        setState(BuiltInRegistries.FLUID.getValue(id), t.getIntOr("Amount", 0))
     }
 }

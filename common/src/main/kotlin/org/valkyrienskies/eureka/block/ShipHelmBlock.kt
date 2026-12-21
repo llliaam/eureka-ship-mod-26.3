@@ -3,7 +3,6 @@ package org.valkyrienskies.eureka.block
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.context.BlockPlaceContext
@@ -37,7 +36,7 @@ import org.valkyrienskies.mod.common.getLoadedShipManagingPos
 import org.valkyrienskies.mod.common.entity.ShipMountingEntity
 import org.valkyrienskies.mod.common.getShipManagingPos
 
-class ShipHelmBlock(properties: Properties, val woodType: IWoodType) : BaseEntityBlock(properties) {
+class ShipHelmBlock(properties: Properties, val woodType: IWoodType) : BaseEntityBlock(properties), RemovalListener {
     val HELM_BASE = RotShapes.box(2.0, 0.0, 2.0, 14.0, 2.0, 14.0)
     val HELM_POLE = RotShapes.box(4.0, 2.0, 5.0, 12.0, 13.0, 13.0)
 
@@ -59,12 +58,7 @@ class ShipHelmBlock(properties: Properties, val woodType: IWoodType) : BaseEntit
     }
 
     @OptIn(GameTickOnly::class, VsBeta::class)
-    override fun onRemove(state: BlockState, level: Level, pos: BlockPos, newState: BlockState, isMoving: Boolean) {
-        super.onRemove(state, level, pos, newState, isMoving)
-
-        if (level.isClientSide) return
-        level as ServerLevel
-
+    override fun onRemoved(state: BlockState, level: ServerLevel, pos: BlockPos, newState: BlockState) {
         val ship = level.getLoadedShipManagingPos(pos) ?: level.getShipManagingPos(pos) ?: return
         EurekaShipControl.deferUntilLoaded(ship
         ) {
@@ -76,12 +70,11 @@ class ShipHelmBlock(properties: Properties, val woodType: IWoodType) : BaseEntit
         }
     }
 
-    override fun use(
+    override fun useWithoutItem(
         state: BlockState,
         level: Level,
         pos: BlockPos,
         player: Player,
-        hand: InteractionHand,
         blockHitResult: BlockHitResult
     ): InteractionResult {
         if (level.isClientSide) return InteractionResult.SUCCESS
@@ -127,18 +120,16 @@ class ShipHelmBlock(properties: Properties, val woodType: IWoodType) : BaseEntit
 
     override fun isPathfindable(
         blockState: BlockState,
-        blockGetter: BlockGetter,
-        blockPos: BlockPos,
         pathComputationType: PathComputationType
     ): Boolean {
         return false
     }
 
-    override fun rotate(state: BlockState, rotation: Rotation): BlockState? {
+    override fun rotate(state: BlockState, rotation: Rotation): BlockState {
         return state.setValue(HORIZONTAL_FACING, rotation.rotate(state.getValue(HORIZONTAL_FACING) as Direction)) as BlockState
     }
 
-    override fun <T : BlockEntity?> getTicker(
+    override fun <T : BlockEntity> getTicker(
         level: Level,
         state: BlockState,
         type: BlockEntityType<T>

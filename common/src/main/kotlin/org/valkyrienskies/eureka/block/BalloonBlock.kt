@@ -24,10 +24,10 @@ import org.valkyrienskies.mod.common.getShipObjectManagingPos
 open class BalloonBlock @JvmOverloads constructor(
     properties: Properties,
     val strength: Int = 1
-) : Block(properties) {
+) : Block(properties), RemovalListener {
 
-    override fun fallOn(level: Level, state: BlockState, blockPos: BlockPos, entity: Entity, f: Float) {
-        entity.causeFallDamage(f, 0.2f, entity.damageSources().fall())
+    override fun fallOn(level: Level, state: BlockState, blockPos: BlockPos, entity: Entity, fallDistance: Double) {
+        entity.causeFallDamage(fallDistance, 0.2f, entity.damageSources().fall())
     }
 
     @OptIn(GameTickOnly::class)
@@ -44,12 +44,7 @@ open class BalloonBlock @JvmOverloads constructor(
     }
 
     @OptIn(GameTickOnly::class, VsBeta::class)
-    override fun onRemove(state: BlockState, level: Level, pos: BlockPos, newState: BlockState, isMoving: Boolean) {
-        super.onRemove(state, level, pos, newState, isMoving)
-
-        if (level.isClientSide) return
-        level as ServerLevel
-
+    override fun onRemoved(state: BlockState, level: ServerLevel, pos: BlockPos, newState: BlockState) {
         if (newState.block == this) return
 
         val ship = level.getLoadedShipManagingPos(pos) ?: level.getShipManagingPos(pos) ?: return

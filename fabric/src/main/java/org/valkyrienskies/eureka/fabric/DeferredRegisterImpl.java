@@ -7,7 +7,7 @@ import kotlin.jvm.functions.Function0;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.valkyrienskies.eureka.registry.DeferredRegister;
 import org.valkyrienskies.eureka.registry.RegistrySupplier;
@@ -19,7 +19,7 @@ public class DeferredRegisterImpl<T> implements DeferredRegister<T> {
 
     public DeferredRegisterImpl(final String modId, final ResourceKey<Registry<T>> registry) {
         this.modId = modId;
-        this.registry = (Registry<T>) BuiltInRegistries.REGISTRY.get(registry.location());
+        this.registry = (Registry<T>) BuiltInRegistries.REGISTRY.getValue(registry.identifier());
     }
 
     @NotNull
@@ -27,7 +27,7 @@ public class DeferredRegisterImpl<T> implements DeferredRegister<T> {
     public <I extends T> RegistrySupplier<I> register(
             @NotNull final String name,
             @NotNull final Function0<? extends I> builder) {
-        final I result = Registry.register(registry, new ResourceLocation(modId, name), builder.invoke());
+        final I result = Registry.register(registry, Identifier.fromNamespaceAndPath(modId, name), builder.invoke());
 
         final RegistrySupplier<I> r = new RegistrySupplier<>() {
 

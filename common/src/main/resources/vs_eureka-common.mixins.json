@@ -2,8 +2,11 @@
   "required": true,
   "package": "org.valkyrienskies.eureka.mixin",
   "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "LevelChunkMixin"
+  ],
   "client": [
-    "client.PlayerEntityModelMixin"
+    "client.AvatarRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
