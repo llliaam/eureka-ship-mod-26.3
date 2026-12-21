@@ -23,7 +23,8 @@ import org.valkyrienskies.mod.common.entity.handling.VSEntityManager;
 import org.valkyrienskies.mod.common.util.VectorConversionsMCKt;
 import org.valkyrienskies.mod.mixinducks.world.OfLevel;
 
-@Mixin(PersistentEntitySectionManager.class)
+// After C2ME (1100), which overwrites processUnloads
+@Mixin(value = PersistentEntitySectionManager.class, priority = 1200)
 public abstract class MixinPersistentEntitySectionManager implements OfLevel {
     @Shadow
     @Final

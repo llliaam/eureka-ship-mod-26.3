@@ -1,6 +1,7 @@
 package org.valkyrienskies.mod.fabric.mixin.feature.shipyard_entities;
 
-import java.util.function.LongPredicate;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.entity.EntitySectionStorage;
@@ -9,11 +10,10 @@ import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.valkyrienskies.mod.mixinducks.world.OfLevel;
 
-@Mixin(PersistentEntitySectionManager.class)
+// After C2ME (1100), which overwrites processUnloads
+@Mixin(value = PersistentEntitySectionManager.class, priority = 1200)
 public abstract class MixinPersistentEntitySectionManager implements OfLevel {
     @Shadow
     @Final
@@ -35,24 +35,16 @@ public abstract class MixinPersistentEntitySectionManager implements OfLevel {
 
     /**
      * This fixes this function randomly crashing. I'm not sure why but the removeIf() function is buggy
+     *
+     * <p>1.20.1 caught the exceptions inside the removeIf() predicate. C2ME replaces the whole method, so there is no
+     * removeIf() to hook then; the method itself is guarded instead. The common mixin already handles each chunk.
      */
-    @ModifyArg(
-        method = "processUnloads",
-        at = @At(
-            target = "Lit/unimi/dsi/fastutil/longs/LongSet;removeIf(Ljava/util/function/LongPredicate;)Z",
-            value = "INVOKE"
-        )
-    )
-    private LongPredicate processUnloads_catchException(
-        final LongPredicate par1
-    ) {
-        return (l) -> {
-            try {
-                return par1.test(l);
-            } catch (final Exception e) {
-                e.printStackTrace();
-                return false;
-            }
-        };
+    @WrapMethod(method = "processUnloads")
+    private void processUnloads_catchException(final Operation<Void> original) {
+        try {
+            original.call();
+        } catch (final Exception e) {
+            e.printStackTrace();
+        }
     }
 }
