@@ -191,7 +191,8 @@
     "mod_compat.sodium.SodiumWorldRendererAccessor",
     "mod_compat.sodium.UniformBufferManagerAccessor",
     "mod_compat.sodium.DefaultChunkRendererAccessor",
-    "mod_compat.sodium.ViewportAccessor"
+    "mod_compat.sodium.ViewportAccessor",
+    "mod_compat.voxy.MixinVoxyRenderSystem"
   ],
   "injectors": {
     "defaultRequire": 1

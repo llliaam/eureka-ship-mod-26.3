@@ -76,6 +76,11 @@ public class ValkyrienCommonMixinConfigPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains("org.valkyrienskies.mod.mixin.mod_compat.sodium")) {
             return renderer == VSRenderer.SODIUM;
         }
+        if (mixinClassName.contains("org.valkyrienskies.mod.mixin.mod_compat.voxy")) {
+            // Do not use classExists here: loading the target before mixins are applied would skip the mixin
+            return ValkyrienCommonMixinConfigPlugin.class.getClassLoader()
+                .getResource("me/cortex/voxy/client/core/VoxyRenderSystem.class") != null;
+        }
         if (mixinClassName.contains("org.valkyrienskies.mod.mixin.mod_compat.optifine_vanilla")) {
             return renderer == VSRenderer.VANILLA || renderer == VSRenderer.OPTIFINE;
         }

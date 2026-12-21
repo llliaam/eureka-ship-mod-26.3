@@ -15,7 +15,7 @@ ext.isModCompat = { String path ->
     if (p.contains('/vanilla_renderer/') || p.contains('/optifine_vanilla/')) return false
     if (p.endsWith('/compat/LoadedMods.kt') || p.endsWith('/compat/VSRenderer.java')) return false
     // Sodium compat is ported (the server's players use Sodium and Iris)
-    if (p.contains('/mod_compat/sodium/') || p.contains('/mixin/compat/sodium/') || p.endsWith('/compat/SodiumCompat.java')) return false
+    if (p.contains('/mod_compat/sodium/') || p.contains('/mod_compat/voxy/') || p.contains('/mixin/compat/sodium/') || p.endsWith('/compat/SodiumCompat.java')) return false
     return p.contains('/mod_compat/') || p.contains('/valkyrienskies/mod/compat/') ||
         p.contains('/mod/fabric/compat/') || p.contains('/mod/fabric/mixin/compat/') ||
         p.contains('net/optifine/') || p.endsWith('/ContraptionShipyardEntityHandlerFabric.kt')

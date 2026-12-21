@@ -98,6 +98,15 @@ public class SodiumCompat {
         }
     }
 
+    private static boolean drawingShip = false;
+
+    /**
+     * True while Sodium's chunk renderer draws a ship instead of the world. Render thread only.
+     */
+    public static boolean isDrawingShip() {
+        return drawingShip;
+    }
+
     /**
      * Draws the ships for one terrain pass.
      *
@@ -168,12 +177,14 @@ public class SodiumCompat {
                 System.arraycopy(shipShouldDraw, 0, shouldDraw, 0, shouldDraw.length);
             }
 
+            drawingShip = true;
             try {
                 chunkRenderer.render(newMatrices, renderList, pass,
                     shipCamera, shipFog,
                     worldRendererAccessor.vs$getUseTranslucencySorting(), renderPass, terrainSampler, shipUniforms,
                     uniformBufferManager.getSectionTimeInfo(), stage);
             } finally {
+                drawingShip = false;
                 if (worldShouldDraw != null) {
                     System.arraycopy(worldShouldDraw, 0, shouldDraw, 0, shouldDraw.length);
                 }
