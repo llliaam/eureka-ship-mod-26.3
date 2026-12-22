@@ -29,6 +29,41 @@ public abstract class MixinServerPlayer extends Player implements ReconnectedPla
     @Unique
     private boolean vs$reconnectedToShip = false;
 
+    @Unique
+    @Nullable
+    private ReconnectedPlayerPosition.OnShip vs$positionOnShip;
+
+    /**
+     * Whether the client has loaded since {@link #vs$positionOnShip} was set.
+     */
+    @Unique
+    private boolean vs$clientLoaded;
+
+    /**
+     * Once the client has loaded: ticks left in which it is sent back to {@link #vs$positionOnShip} when it is not
+     * there.
+     */
+    @Unique
+    private int vs$settleTicksLeft;
+
+    /**
+     * Ticks in a row the player has stood on the ship near {@link #vs$positionOnShip}.
+     */
+    @Unique
+    private int vs$settledTicks;
+
+    @Unique
+    private static final int VS$SETTLE_TICKS = 200;
+
+    @Unique
+    private static final int VS$SETTLED_TICKS = 20;
+
+    @Unique
+    private static final int VS$SETTLE_RESEND_INTERVAL = 5;
+
+    @Unique
+    private static final double VS$SETTLE_MAX_DISTANCE = 3.0;
+
     @Shadow
     public abstract ServerLevel level();
 
@@ -42,11 +77,65 @@ public abstract class MixinServerPlayer extends Player implements ReconnectedPla
         return vs$reconnectedToShip;
     }
 
+    @Override
+    public void vs$onClientLoaded() {
+        if (vs$positionOnShip == null)
+            return;
+        vs$clientLoaded = true;
+        vs$settleTicksLeft = VS$SETTLE_TICKS;
+        vs$settledTicks = 0;
+        ReconnectedPlayerPosition.onClientLoaded((ServerPlayer) (Object) this, vs$positionOnShip);
+    }
+
+    /**
+     * Until the client of a reconnected player has loaded, the player does not move, while the ship does. Keep the
+     * player on its spot of the ship meanwhile. The client is sent there once it says it has loaded (see
+     * MixinServerGamePacketListenerImpl); the server's load timeout is not used, as a slow client may still be loading.
+     * The client may not be on its spot at first: the ship's chunks can reach it later, and its first ticks drag it by
+     * the whole distance the ship moved while it was loading. So send it back to its spot whenever it is off it, until
+     * it has stood on the ship near its spot for a second, for ten seconds at most.
+     */
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void followShipWhileLoading(final CallbackInfo ci) {
+        if (vs$positionOnShip == null)
+            return;
+        final ServerPlayer self = (ServerPlayer) (Object) this;
+        final Vec3 playerWorldPosition = ReconnectedPlayerPosition.toWorld(vs$positionOnShip, level());
+        if (playerWorldPosition == null || isPassenger()) {
+            vs$positionOnShip = null;
+            return;
+        }
+        if (!vs$clientLoaded) {
+            setPos(playerWorldPosition.x, playerWorldPosition.y, playerWorldPosition.z);
+            return;
+        }
+        if (vs$settleTicksLeft <= 0 || vs$settledTicks >= VS$SETTLED_TICKS) {
+            vs$positionOnShip = null;
+            return;
+        }
+        vs$settleTicksLeft--;
+        final Long standingOn = ((IEntityDraggingInformationProvider) this).getDraggingInformation().getLastShipStoodOn();
+        final boolean nearSpot = position().distanceTo(playerWorldPosition) <= VS$SETTLE_MAX_DISTANCE;
+        if (nearSpot && standingOn != null && standingOn == vs$positionOnShip.getShipId()) {
+            vs$settledTicks++;
+        } else {
+            vs$settledTicks = 0;
+            if (!nearSpot && vs$settleTicksLeft % VS$SETTLE_RESEND_INTERVAL == 0) {
+                ReconnectedPlayerPosition.onClientLoaded(self, vs$positionOnShip);
+            }
+        }
+    }
+
     @Inject(method = "readAdditionalSaveData", at = @At("RETURN"))
     void teleportToShip(final ValueInput input, final CallbackInfo ci) {
-        final Vec3 playerWorldPosition = ReconnectedPlayerPosition.get(input, level());
+        final ReconnectedPlayerPosition.OnShip positionOnShip = ReconnectedPlayerPosition.getOnShip(input, level());
+        if (positionOnShip == null)
+            return;
+        final Vec3 playerWorldPosition = ReconnectedPlayerPosition.toWorld(positionOnShip, level());
         if (playerWorldPosition == null)
             return;
+        vs$positionOnShip = positionOnShip;
+        vs$clientLoaded = false;
 
         setPos(playerWorldPosition.x, playerWorldPosition.y, playerWorldPosition.z);
         vs$reconnectedToShip = true;

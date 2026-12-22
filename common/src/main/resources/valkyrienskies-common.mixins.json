@@ -93,6 +93,7 @@
     "feature.teleport_reconnected_player_to_ship.MixinServerPlayer",
     "feature.teleport_reconnected_player_to_ship.MixinPrepareSpawnTask",
     "feature.teleport_reconnected_player_to_ship.MixinPrepareSpawnTaskReady",
+    "feature.teleport_reconnected_player_to_ship.MixinServerGamePacketListenerImpl",
     "feature.thrown_velocity.MixinEntity",
     "feature.thrown_velocity.MixinProjectile",
     "feature.thrown_velocity.MixinLivingEntity",
