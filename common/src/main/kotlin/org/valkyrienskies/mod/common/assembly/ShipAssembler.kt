@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType
@@ -292,7 +293,10 @@ object ShipAssembler {
 
         val centerOfShip = cornerOfShip.toJOMLD().add(offset)
 
-        val structureSettings = StructurePlaceSettings().addProcessor(
+        val structureSettings = StructurePlaceSettings()
+        // The water of waterlogged blocks stays in the world (see AssemblyWaterFill), so it is not taken along
+        if (fromShip == null) structureSettings.addProcessor(DryWaterloggedProcessor)
+        structureSettings.addProcessor(
             ICopyableProcessor(
                 SingleItemMap(fromId, toShip?.id ?: -1L, -1L) {it},
                 SingleItemMap(fromId, Pair(fromCenter, Vector3d(centerOfShip)), Pair(Vector3d(), Vector3d()))
@@ -394,6 +398,28 @@ object ShipAssembler {
 
         vsCore.deleteShips(level.shipObjectWorld, listOf<ServerShip>(ship))
         return 1
+    }
+
+    /**
+     * Not part of the original mod, asked for by liam: blocks assembled from the world lose their water.
+     */
+    object DryWaterloggedProcessor : StructureProcessor {
+        override fun processBlock(
+            levelReader: LevelReader, oldBPos: BlockPos, newBPos: BlockPos,
+            templateRelativePos: BlockPos,
+            newStructureBlockInfo: StructureTemplate.StructureBlockInfo, structurePlaceSettings: StructurePlaceSettings
+        ): StructureTemplate.StructureBlockInfo? {
+            val state = newStructureBlockInfo.state
+            if (!state.hasProperty(BlockStateProperties.WATERLOGGED) || !state.getValue(BlockStateProperties.WATERLOGGED)) {
+                return newStructureBlockInfo
+            }
+            return StructureTemplate.StructureBlockInfo(
+                newStructureBlockInfo.pos, state.setValue(BlockStateProperties.WATERLOGGED, false), newStructureBlockInfo.nbt
+            )
+        }
+
+        // codec is used for referencing this processor from a datapack, which we don't need
+        override fun codec(): MapCodec<out StructureProcessor> = MapCodec.unit(this)
     }
 
     class ICopyableProcessor(
