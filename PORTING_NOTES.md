@@ -242,3 +242,12 @@ Not tested: Lunar Client, ServerCore and Chunky with ships specifically, long se
 ## Blurry ship textures with Voxy and a shader pack on Lunar Client
 
 - Voxy unbinds the texture samplers and Lunar skips binding them again, so ships were drawn without the block sampler. `MixinVoxyRenderSystem` puts them back. Confirmed by liam that turning Voxy rendering off fixes it; the fix itself is not tested in game yet.
+
+## Bug round, 2026-12-23
+
+- Cushions (new in 26.x) had no `vs_entities` entry, so VS moved them out of the shipyard and they broke at their next survival check (every 5 s). `data/minecraft/vs_entities/cushion.json` handles them like item frames. Tested: a cushion placed on a ship stayed for 440+ ticks.
+- Reconnecting on a moving ship: in 26.3 the client shows a loading screen after the server placed the player, and the ship moves on meanwhile. `MixinServerPlayer` (teleport_reconnected_player_to_ship) now keeps the player on its spot of the ship until the client reports it has loaded (`MixinServerGamePacketListenerImpl.markClientLoaded`), then sends the client there, and again whenever it is more than 3 blocks off, until it has stood on the ship for 20 ticks (200 ticks at most). The resend is needed because the client's first ticks drag it by the whole distance the ship moved during loading. Tested with two clients, ship at 9 blocks/s: the player came back within 2.5 blocks of its spot and stayed on the ship.
+- Not reproduced locally: other players lagging behind on a moving ship (offset under 0.3 blocks in a smooth run; it grows to many blocks when ship updates arrive in bursts, as with a slow connection), a ship disappearing in third person (24 angles tried), a ladder carrying a player up on a moving ship.
+- Moog's ocean ships: liam's server logs show ~5,850 block assemblies that worked; the water fix was not installed there yet.
+- Branch `port/26.3-dry-waterlogged` (pushed as `vs2/port-26.3-dry-waterlogged`, not merged): waterlogged blocks assembled from the world lose their water. Waiting for liam's choice. Tested on four Moog's ships: 0 waterlogged blocks on the ships, sea intact.
+- Seen in liam's server log, not VS: `Failed to save chunk ... ArrayIndexOutOfBoundsException` in the light engine's section map (concurrent access, most likely C2ME/ScalableLux).
