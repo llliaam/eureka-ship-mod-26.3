@@ -45,7 +45,11 @@ public abstract class MixinPlayer implements IEntityDraggingInformationProvider 
                 if (ship == null) {
                     return;
                 }
-                if (vec3.y <= 0.0f && (moverType == MoverType.SELF || moverType == MoverType.PLAYER) && this.isStayingOnGroundSurface() && !this.abilities.flying) {
+                // Not in 1.20.1: only while standing, as vanilla only backs off from an edge when the player is on the ground.
+                // Otherwise a sneaking player on top of scaffolding on a ship was held in place, as nothing solid
+                // is below there, and could not climb down.
+                if (vec3.y <= 0.0f && (moverType == MoverType.SELF || moverType == MoverType.PLAYER) && this.isStayingOnGroundSurface() && !this.abilities.flying
+                    && player.onGround()) {
                     Vec3 adjustedVec = backOff(vec3, ship, player, level);
 
                     callbackInfoReturnable.setReturnValue(adjustedVec);

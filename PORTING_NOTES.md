@@ -251,3 +251,24 @@ Not tested: Lunar Client, ServerCore and Chunky with ships specifically, long se
 - Moog's ocean ships: liam's server logs show ~5,850 block assemblies that worked; the water fix was not installed there yet.
 - Branch `port/26.3-dry-waterlogged` (pushed as `vs2/port-26.3-dry-waterlogged`, not merged): waterlogged blocks assembled from the world lose their water. Waiting for liam's choice. Tested on four Moog's ships: 0 waterlogged blocks on the ships, sea intact.
 - Seen in liam's server log, not VS: `Failed to save chunk ... ArrayIndexOutOfBoundsException` in the light engine's section map (concurrent access, most likely C2ME/ScalableLux).
+
+## Bug round, 2026-12-24
+
+Reported by liam: scaffolding on a ship acts like a full block, closing a trapdoor over your head on a ship does not
+make you crawl, and the compass resets while steering. All three also happen in VS2 2.4.11 for 1.20.1; they are fixed
+here as port fixes, each marked "Not in 1.20.1" in the code.
+
+- Scaffolding: ship block shapes were asked for with the entity's world height, compared against the block's
+  shipyard height. `EntityShipCollisionUtils.shipCollisionContext` now gives the entity's height in the ship.
+  Sneaking down from the top was then still held up by VS2's own sneak edge back-off (`entity_collision.MixinPlayer`),
+  which now only runs while the player is on the ground, as vanilla does. Sneaking down inside the column needs the
+  scaffolding check in `LivingEntity.handleOnClimbable` to see ship blocks (`ladders.MixinLivingEntity`).
+- Crawling: `player_pose.MixinPlayer` also checks ship blocks in `canPlayerFitWithinBlocksAndEntitiesWhen`, and
+  updates the pose before the move when a ship block overlaps the player, so the ship collision does not push the
+  player into the deck first.
+- Compass: `compass.MixinCompassAngleState` uses the world position and turn of a player seated on a ship (or of an
+  item frame on a ship).
+- Tested with a client on a ship that was raised and turned 50 degrees: walking into scaffolding, climbing it,
+  standing on top, sneaking down to the deck; sneak walking to the deck edge still stops there; crawling under a
+  closed trapdoor and standing up after it is removed; the compass needle matches the expected angle standing,
+  seated, and seated while the ship turns.

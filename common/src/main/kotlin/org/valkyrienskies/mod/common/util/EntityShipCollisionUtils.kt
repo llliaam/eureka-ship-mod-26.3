@@ -10,7 +10,17 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.phys.shapes.CollisionContext
+import net.minecraft.world.phys.shapes.EntityCollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
+import org.joml.Matrix4d
+import org.joml.Matrix4dc
+import org.joml.Vector3d
+import org.joml.Vector3dc
+import kotlin.math.max
+import kotlin.math.min
 import org.joml.primitives.AABBd
 import org.joml.primitives.AABBdc
 import org.joml.primitives.AABBi
@@ -55,6 +65,58 @@ object EntityShipCollisionUtils {
             ship.chunkClaimDimension == level.dimensionId &&
             getShipyardChunkAABBAround(ship).toAABBd(AABBd()).transform(ship.shipToWorld).intersectsAABB(aabb)
         }
+    }
+
+    /**
+     * Not in 1.20.1, which used [Level.getBlockCollisions] here. That context compares the entity's world height with
+     * the block's shipyard height, so blocks whose shape depends on where the entity is (scaffolding: solid only from
+     * above) took the wrong shape. This context uses the entity's height in the ship.
+     */
+    @JvmStatic
+    fun shipCollisionContext(entity: Entity?, worldToShip: Matrix4dc): CollisionContext {
+        if (entity == null) return CollisionContext.empty()
+        // A little up, so that rounding in the transform does not drop an entity standing on top through scaffolding
+        val bottomInShip = worldToShip.transformPosition(Vector3d(entity.x, entity.y, entity.z)).y + 1.0e-3
+        return ShipEntityCollisionContext(entity, bottomInShip)
+    }
+
+    private class ShipEntityCollisionContext(entity: Entity, bottomInShip: Double) : EntityCollisionContext(
+        entity.isDescending, false, bottomInShip,
+        (entity as? LivingEntity)?.mainHandItem ?: ItemStack.EMPTY, false, entity
+    )
+
+    /**
+     * Not in 1.20.1: whether ship blocks overlap [box] (world coordinates), used for the player's pose (crawling under a
+     * trapdoor), which vanilla only checks against world blocks.
+     */
+    @JvmStatic
+    fun collidesWithShipBlocks(entity: Entity, box: AABB): Boolean {
+        val boxPolygon = collider.createPolygonFromAABB(box.toJOML(), IDENTITY)
+        for (polygon in getShipPolygonsCollidingWithEntity(entity, Vec3.ZERO, box, entity.level())) {
+            if (overlaps(boxPolygon, polygon)) return true
+        }
+        return false
+    }
+
+    private val IDENTITY: Matrix4dc = Matrix4d()
+
+    // Separating axis test of two boxes given as convex polygons; a box's edges run along its face normals.
+    private fun overlaps(a: VsiConvexPolygonc, b: VsiConvexPolygonc): Boolean {
+        val axes = ArrayList<Vector3dc>()
+        a.normals.forEach { axes.add(it) }
+        b.normals.forEach { axes.add(it) }
+        for (na in a.normals) for (nb in b.normals) {
+            val cross = na.cross(nb, Vector3d())
+            if (cross.lengthSquared() > 1.0e-12) axes.add(cross.normalize())
+        }
+        for (axis in axes) {
+            var minA = Double.POSITIVE_INFINITY; var maxA = Double.NEGATIVE_INFINITY
+            for (p in a.points) { val d = p.dot(axis); minA = min(minA, d); maxA = max(maxA, d) }
+            var minB = Double.POSITIVE_INFINITY; var maxB = Double.NEGATIVE_INFINITY
+            for (p in b.points) { val d = p.dot(axis); minB = min(minB, d); maxB = max(maxB, d) }
+            if (maxA <= minB + 1.0e-7 || maxB <= minA + 1.0e-7) return false
+        }
+        return true
     }
 
     @JvmStatic
@@ -171,7 +233,9 @@ object EntityShipCollisionUtils {
                 continue
             }
             val shipBlockCollisionStream =
-                world.getBlockCollisions(entity, entityBoundingBoxInShipCoordinates.toMinecraft())
+                world.getBlockCollisionsFromContext(
+                    shipCollisionContext(entity, shipTransform.worldToShip), entityBoundingBoxInShipCoordinates.toMinecraft()
+                )
             shipBlockCollisionStream.forEach { voxelShape: VoxelShape ->
                 voxelShape.forAllBoxes { minX, minY, minZ, maxX, maxY, maxZ ->
                     val shipPolygon: VsiConvexPolygonc = vsCore.entityPolygonCollider.createPolygonFromAABB(
