@@ -255,7 +255,8 @@ Not tested: Lunar Client, ServerCore and Chunky with ships specifically, long se
 ## Bug round, 2026-12-24
 
 Reported by liam: scaffolding on a ship acts like a full block, closing a trapdoor over your head on a ship does not
-make you crawl, and the compass resets while steering. All three also happen in VS2 2.4.11 for 1.20.1; they are fixed
+make you crawl, and the compass resets while steering. The code behind all three is the same in VS2 2.4.11 for 1.20.1 (not
+tried there); they are fixed
 here as port fixes, each marked "Not in 1.20.1" in the code.
 
 - Scaffolding: ship block shapes were asked for with the entity's world height, compared against the block's
